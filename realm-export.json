@@ -1,0 +1,27 @@
+{
+  "realm": "test-realm",
+  "enabled": true,
+  "clients": [
+    {
+      "clientId": "test-client",
+      "enabled": true,
+      "publicClient": true,
+      "directAccessGrantsEnabled": true,
+      "protocol": "openid-connect",
+      "fullScopeAllowed": true
+    }
+  ],
+  "components": {
+    "org.keycloak.storage.UserStorageProvider": [
+      {
+        "name": "my-custom-federation",
+        "providerId": "my-custom-federation",
+        "subComponents": {},
+        "config": {
+          "enabled": ["true"],
+          "priority": ["0"]
+        }
+      }
+    ]
+  }
+}
