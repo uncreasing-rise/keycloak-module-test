@@ -7,19 +7,36 @@
       "enabled": true,
       "publicClient": true,
       "directAccessGrantsEnabled": true,
+      "standardFlowEnabled": true,
       "protocol": "openid-connect",
+      "fullScopeAllowed": true,
+      "baseUrl": "",
+      "redirectUris": ["*"],
+      "webOrigins": ["*"]
+    },
+    {
+      "clientId": "admin-cli",
+      "enabled": true,
+      "publicClient": true,
+      "directAccessGrantsEnabled": true,
+      "protocol": "openid-connect",
+      "standardFlowEnabled": false,
       "fullScopeAllowed": true
     }
   ],
   "components": {
     "org.keycloak.storage.UserStorageProvider": [
       {
-        "name": "my-custom-federation",
-        "providerId": "my-custom-federation",
+        "id": "hues-storage-component-id",
+        "name": "Postgres-Custom-DB",
+        "providerId": "hues-user-federation",
         "subComponents": {},
         "config": {
           "enabled": ["true"],
-          "priority": ["0"]
+          "priority": ["0"],
+          "cachePolicy": ["DEFAULT"],
+          "fullSyncPeriod": ["-1"],
+          "changedSyncPeriod": ["-1"]
         }
       }
     ]
