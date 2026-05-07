@@ -3,11 +3,9 @@ package org.example.federation;
 import org.keycloak.component.ComponentModel;
 import org.keycloak.models.KeycloakSession;
 import org.keycloak.models.RealmModel;
-import org.keycloak.models.SubjectCredentialManager;
 import org.keycloak.models.UserModel;
 import org.keycloak.storage.ReadOnlyException;
 import org.keycloak.storage.adapter.AbstractUserAdapterFederatedStorage;
-import org.keycloak.credential.UserCredentialManager;
 
 import java.util.List;
 import java.util.Map;
@@ -51,13 +49,19 @@ public class UserAdapter extends AbstractUserAdapterFederatedStorage {
 
     @Override
     public String getFirstAttribute(String name) {
-        return switch (name) {
-            case UserModel.USERNAME -> getUsername();
-            case UserModel.EMAIL -> getEmail();
-            case UserModel.FIRST_NAME -> getFirstName();
-            case UserModel.LAST_NAME -> getLastName();
-            default -> null;
-        };
+        if (name == null) return null;
+        switch (name) {
+            case UserModel.USERNAME:
+                return getUsername();
+            case UserModel.EMAIL:
+                return getEmail();
+            case UserModel.FIRST_NAME:
+                return getFirstName();
+            case UserModel.LAST_NAME:
+                return getLastName();
+            default:
+                return null;
+        }
     }
 
     @Override
