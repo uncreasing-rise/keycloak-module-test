@@ -1,6 +1,6 @@
 package org.example.entityfederation;
 
-import javax.persistence.*;
+import jakarta.persistence.*;
 
 @Entity
 @Table(name = "custom_wide_user")
@@ -30,6 +30,12 @@ public class CustomUserEntity {
     @Column(name = "password")
     private String password;
 
+    @Column(name = "first_name")
+    private String firstName;
+
+    @Column(name = "last_name")
+    private String lastName;
+
     @Column(name = "department")
     private String department;
 
@@ -45,6 +51,12 @@ public class CustomUserEntity {
 
     public String getPassword() { return password; }
     public void setPassword(String password) { this.password = password; }
+
+    public String getFirstName() { return firstName; }
+    public void setFirstName(String firstName) { this.firstName = firstName; }
+
+    public String getLastName() { return lastName; }
+    public void setLastName(String lastName) { this.lastName = lastName; }
 
     public String getDepartment() { return department; }
     public void setDepartment(String department) { this.department = department; }

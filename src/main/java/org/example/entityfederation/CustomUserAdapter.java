@@ -38,17 +38,74 @@ public class CustomUserAdapter extends AbstractUserAdapterFederatedStorage {
     }
 
     @Override
-    public String getUsername() { return entity.getUsername(); }
+    public String getUsername() { 
+        return entity.getUsername(); 
+    }
 
     @Override
-    public void setUsername(String username) { entity.setUsername(username); }
+    public void setUsername(String username) { 
+        entity.setUsername(username); 
+    }
 
     @Override
-    public String getEmail() { return entity.getEmail(); }
+    public String getEmail() { 
+        return entity.getEmail(); 
+    }
 
     @Override
-    public void setEmail(String email) { entity.setEmail(email); }
+    public void setEmail(String email) { 
+        entity.setEmail(email); 
+    }
 
+    @Override
+    public String getFirstName() {
+        return entity.getFirstName();
+    }
+
+    @Override
+    public void setFirstName(String firstName) {
+        entity.setFirstName(firstName);
+    }
+
+    @Override
+    public String getLastName() {
+        return entity.getLastName();
+    }
+
+    @Override
+    public void setLastName(String lastName) {
+        entity.setLastName(lastName);
+    }
+
+    @Override
+    public boolean isEnabled() {
+        return true;
+    }
+
+    @Override
+    public void setEnabled(boolean enabled) {
+        // External user status cannot be changed
+    }
+
+    @Override
+    public boolean isEmailVerified() {
+        return true;
+    }
+
+    @Override
+    public void setEmailVerified(boolean verified) {
+        // External user email verification cannot be changed
+    }
+
+    @Override
+    public Long getCreatedTimestamp() {
+        return System.currentTimeMillis();
+    }
+
+    @Override
+    public void setCreatedTimestamp(Long timestamp) {
+        // External user creation timestamp cannot be changed
+    }
 
     private Field getEntityField(String fieldName) {
         if (!SHARED_ATTRIBUTES.contains(fieldName)) {
@@ -140,6 +197,4 @@ public class CustomUserAdapter extends AbstractUserAdapterFederatedStorage {
         
         super.removeAttribute(name);
     }
-
-
 }
