@@ -1,6 +1,6 @@
 package org.example.huesfederation.entity;
 
-import javax.persistence.*;
+import jakarta.persistence.*;
 
 @Entity
 @Table(name = "hues_user_address")
@@ -27,6 +27,7 @@ public class HuesUserAddressEntity {
     @Column(name = "address_line")
     private String addressLine;
 
+    // Getters & Setters
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
 
@@ -50,7 +51,7 @@ public class HuesUserAddressEntity {
         appendPart(sb, provinceId);
         appendPart(sb, wardId);
         appendPart(sb, addressLine);
-        return sb.toString();
+        return sb.isEmpty() ? null : sb.toString();
     }
 
     @PrePersist
@@ -63,7 +64,7 @@ public class HuesUserAddressEntity {
 
     private static void appendPart(StringBuilder target, Object value) {
         if (value == null) return;
-        if (target.length() > 0) target.append('|');
+        if (!target.isEmpty()) target.append('|');
         target.append(value);
     }
 }

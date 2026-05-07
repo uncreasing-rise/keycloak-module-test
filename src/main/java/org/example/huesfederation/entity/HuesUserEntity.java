@@ -1,21 +1,41 @@
 package org.example.huesfederation.entity;
 
-import javax.persistence.*;
+import jakarta.persistence.*;
+
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
 
 @Entity
-@Table(name = "hues_user")
+@Table(
+        name = "hues_user",
+        indexes = {
+                @Index(name = "idx_hues_user_email",    columnList = "email"),
+                @Index(name = "idx_hues_user_name",     columnList = "name"),
+                @Index(name = "idx_hues_user_phone",    columnList = "phone"),
+                @Index(name = "idx_hues_user_enabled",  columnList = "enable")
+        }
+)
 @NamedQueries({
-        @NamedQuery(name = "HuesUserEntity.getByEmail",
+        @NamedQuery(
+                name  = HuesUserEntity.QUERY_GET_BY_EMAIL,
                 query = "SELECT u FROM HuesUserEntity u WHERE u.email = :email"),
-        @NamedQuery(name = "HuesUserEntity.getCount",
+        @NamedQuery(
+                name  = HuesUserEntity.QUERY_GET_COUNT,
                 query = "SELECT COUNT(u) FROM HuesUserEntity u")
 })
+@NamedEntityGraph(
+        name = HuesUserEntity.GRAPH_USER_WITH_ADDRESSES,
+        attributeNodes = {
+                @NamedAttributeNode("addresses")
+        }
+)
 public class HuesUserEntity {
+
     public static final String QUERY_GET_BY_EMAIL = "HuesUserEntity.getByEmail";
     public static final String QUERY_GET_COUNT    = "HuesUserEntity.getCount";
+    public static final String GRAPH_USER_WITH_ADDRESSES = "HuesUserEntity.userWithAddresses";
 
     @Id
     @Column(name = "username", nullable = false, length = 50)
@@ -33,10 +53,10 @@ public class HuesUserEntity {
     @Column(name = "birthdate")
     private LocalDate birthdate;
 
-    @Column(name = "gender")
+     @Column(name = "gender")
     private Integer gender;
 
-    @Column(name = "avatar_url")
+    @Column(name = "avatar_url", length = 512)
     private String avatarUrl;
 
     @Column(name = "phone", length = 20)
@@ -57,10 +77,13 @@ public class HuesUserEntity {
     @Column(name = "enable")
     private Boolean enabled;
 
-    @OneToMany(mappedBy = "user", fetch = FetchType.LAZY)
-    private List<HuesUserAddressEntity> addresses;
-
-    // --- Getters & Setters ---
+    @OneToMany(
+            mappedBy    = "user",
+            fetch       = FetchType.LAZY,
+            cascade     = CascadeType.ALL,
+            orphanRemoval = true
+    )
+    private List<HuesUserAddressEntity> addresses = new ArrayList<>();
 
     public String getUsername() { return username; }
     public void setUsername(String username) { this.username = username; }
@@ -102,7 +125,9 @@ public class HuesUserEntity {
     public void setEnabled(Boolean enabled) { this.enabled = enabled; }
 
     public List<HuesUserAddressEntity> getAddresses() { return addresses; }
-    public void setAddresses(List<HuesUserAddressEntity> addresses) { this.addresses = addresses; }
+    public void setAddresses(List<HuesUserAddressEntity> addresses) {
+        this.addresses = addresses != null ? addresses : new ArrayList<>();
+    }
 
     @PrePersist
     protected void onCreate() {
@@ -120,7 +145,8 @@ public class HuesUserEntity {
 
     private void validateEnumLikeFields() {
         if (gender != null && gender != 1 && gender != 2) {
-            throw new IllegalArgumentException("gender must be 1 (male) or 2 (female)");
+            throw new IllegalArgumentException(
+                    "gender must be 1 (male) or 2 (female), got: " + gender);
         }
     }
 }
