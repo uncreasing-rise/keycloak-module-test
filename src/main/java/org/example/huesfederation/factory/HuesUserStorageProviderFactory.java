@@ -11,10 +11,20 @@ public class HuesUserStorageProviderFactory
     public static final String PROVIDER_ID = "hues-user-federation";
 
     @Override
-    public String getId() { return PROVIDER_ID; }
+    public String getId() {
+        return PROVIDER_ID;
+    }
+
+    @Override
+    public String getHelpText() {
+        return "Hues JPA User Storage Federation";
+    }
 
     @Override
     public HuesUserStorageProvider create(KeycloakSession session, ComponentModel model) {
         return new HuesUserStorageProvider(session, model);
     }
+
+    @Override
+    public void close() {}
 }

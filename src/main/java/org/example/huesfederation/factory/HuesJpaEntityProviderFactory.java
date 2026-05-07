@@ -1,6 +1,7 @@
 package org.example.huesfederation.factory;
 
 import org.example.huesfederation.provider.HuesJpaEntityProvider;
+import org.keycloak.Config;
 import org.keycloak.connections.jpa.entityprovider.JpaEntityProvider;
 import org.keycloak.connections.jpa.entityprovider.JpaEntityProviderFactory;
 import org.keycloak.models.KeycloakSession;
@@ -21,7 +22,7 @@ public class HuesJpaEntityProviderFactory implements JpaEntityProviderFactory {
     }
 
     @Override
-    public void init(org.keycloak.Config.Scope config) {}
+    public void init(Config.Scope config) {}
 
     @Override
     public void postInit(KeycloakSessionFactory factory) {}
