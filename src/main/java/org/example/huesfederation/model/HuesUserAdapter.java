@@ -32,6 +32,20 @@ public class HuesUserAdapter extends AbstractUserAdapterFederatedStorage {
     private static final String ATTR_HOME_ADDRESS = "homeAddress";
     private static final String ATTR_TEMPORARY_ADDRESS = "temporaryAddress";
     private static final String ATTR_HOMETOWN_ADDRESS = "hometownAddress";
+
+    // Granular Address Attributes
+    private static final String ATTR_HOME_PROVINCE = "home_province_id";
+    private static final String ATTR_HOME_WARD = "home_ward_id";
+    private static final String ATTR_HOME_LINE = "home_address_line";
+
+    private static final String ATTR_TEMP_PROVINCE = "temp_province_id";
+    private static final String ATTR_TEMP_WARD = "temp_ward_id";
+    private static final String ATTR_TEMP_LINE = "temp_address_line";
+
+    private static final String ATTR_HOMETOWN_PROVINCE = "hometown_province_id";
+    private static final String ATTR_HOMETOWN_WARD = "hometown_ward_id";
+    private static final String ATTR_HOMETOWN_LINE = "hometown_address_line";
+
     private static final String ATTR_FULL_NAME = "fullName";
     private static final String LEGACY_ATTR_ADDRESS_PREFIX = "address_";
 
@@ -55,6 +69,15 @@ public class HuesUserAdapter extends AbstractUserAdapterFederatedStorage {
             ATTR_HOME_ADDRESS,
             ATTR_TEMPORARY_ADDRESS,
             ATTR_HOMETOWN_ADDRESS,
+            ATTR_HOME_PROVINCE,
+            ATTR_HOME_WARD,
+            ATTR_HOME_LINE,
+            ATTR_TEMP_PROVINCE,
+            ATTR_TEMP_WARD,
+            ATTR_TEMP_LINE,
+            ATTR_HOMETOWN_PROVINCE,
+            ATTR_HOMETOWN_WARD,
+            ATTR_HOMETOWN_LINE,
             "avatar_url",
             "birthdate",
             "religion_id",
@@ -282,6 +305,18 @@ public class HuesUserAdapter extends AbstractUserAdapterFederatedStorage {
                             ? entity.getReligionId().toString()
                             : null;
 
+            case ATTR_HOME_PROVINCE -> getAddressPart(1, "province");
+            case ATTR_HOME_WARD -> getAddressPart(1, "ward");
+            case ATTR_HOME_LINE -> getAddressPart(1, "line");
+
+            case ATTR_TEMP_PROVINCE -> getAddressPart(2, "province");
+            case ATTR_TEMP_WARD -> getAddressPart(2, "ward");
+            case ATTR_TEMP_LINE -> getAddressPart(2, "line");
+
+            case ATTR_HOMETOWN_PROVINCE -> getAddressPart(3, "province");
+            case ATTR_HOMETOWN_WARD -> getAddressPart(3, "ward");
+            case ATTR_HOMETOWN_LINE -> getAddressPart(3, "line");
+
             default ->
                     super.getFirstAttribute(name);
         };
@@ -333,5 +368,34 @@ public class HuesUserAdapter extends AbstractUserAdapterFederatedStorage {
         if (fullAddress != null && !fullAddress.isBlank()) {
             attrs.putSingle(key, fullAddress);
         }
+
+        // Put granular attributes
+        String prefix = switch (address.getAddressType()) {
+            case 1 -> "home_";
+            case 2 -> "temp_";
+            case 3 -> "hometown_";
+            default -> null;
+        };
+
+        if (prefix != null) {
+            putIfPresent(attrs, prefix + "province_id", address.getProvinceId() != null ? address.getProvinceId().toString() : null);
+            putIfPresent(attrs, prefix + "ward_id", address.getWardId() != null ? address.getWardId().toString() : null);
+            putIfPresent(attrs, prefix + "address_line", address.getAddressLine());
+        }
+    }
+
+    private String getAddressPart(int type, String part) {
+        if (entity.getAddresses() == null) return null;
+
+        return entity.getAddresses().stream()
+                .filter(a -> a.getAddressType() != null && a.getAddressType() == type)
+                .findFirst()
+                .map(a -> switch (part) {
+                    case "province" -> a.getProvinceId() != null ? a.getProvinceId().toString() : null;
+                    case "ward" -> a.getWardId() != null ? a.getWardId().toString() : null;
+                    case "line" -> a.getAddressLine();
+                    default -> null;
+                })
+                .orElse(null);
     }
 }
