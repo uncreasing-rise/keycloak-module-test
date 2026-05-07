@@ -5,6 +5,7 @@ import org.keycloak.models.KeycloakSession;
 import org.keycloak.models.RealmModel;
 import org.keycloak.models.UserModel;
 import org.keycloak.storage.ReadOnlyException;
+import org.keycloak.storage.StorageId;
 import org.keycloak.storage.adapter.AbstractUserAdapterFederatedStorage;
 
 import java.util.List;
@@ -15,11 +16,40 @@ import java.util.stream.Stream;
 public class UserAdapter extends AbstractUserAdapterFederatedStorage {
     private final String externalUsername;
     private final String externalEmail;
+    private final String externalFirstName;
+    private final String externalLastName;
+    private final boolean enabled;
+    private final boolean emailVerified;
+    private final long createdTimestamp;
+    private final ComponentModel storageModel;
 
     public UserAdapter(KeycloakSession session, RealmModel realm, ComponentModel model, String username, String email) {
         super(session, realm, model);
+        this.storageModel = model;
         this.externalUsername = username;
         this.externalEmail = email;
+        this.externalFirstName = username;
+        this.externalLastName = "External";
+        this.enabled = true;
+        this.emailVerified = true;
+        this.createdTimestamp = System.currentTimeMillis();
+    }
+
+    public UserAdapter(KeycloakSession session, RealmModel realm, ComponentModel model, String username, String email, String firstName, String lastName) {
+        super(session, realm, model);
+        this.storageModel = model;
+        this.externalUsername = username;
+        this.externalEmail = email;
+        this.externalFirstName = firstName != null ? firstName : username;
+        this.externalLastName = lastName != null ? lastName : "External";
+        this.enabled = true;
+        this.emailVerified = true;
+        this.createdTimestamp = System.currentTimeMillis();
+    }
+
+    @Override
+    public String getId() {
+        return StorageId.keycloakId(storageModel, externalUsername);
     }
 
     @Override
@@ -38,13 +68,28 @@ public class UserAdapter extends AbstractUserAdapterFederatedStorage {
     }
 
     @Override
+    public void setEmail(String email) {
+        throw new ReadOnlyException("Email is read-only for external users");
+    }
+
+    @Override
     public String getFirstName() {
-        return externalUsername;
+        return externalFirstName;
+    }
+
+    @Override
+    public void setFirstName(String firstName) {
+        throw new ReadOnlyException("First name is read-only for external users");
     }
 
     @Override
     public String getLastName() {
-        return "External";
+        return externalLastName;
+    }
+
+    @Override
+    public void setLastName(String lastName) {
+        throw new ReadOnlyException("Last name is read-only for external users");
     }
 
     @Override
@@ -60,7 +105,7 @@ public class UserAdapter extends AbstractUserAdapterFederatedStorage {
             case UserModel.LAST_NAME:
                 return getLastName();
             default:
-                return null;
+                return super.getFirstAttribute(name);
         }
     }
 
@@ -88,12 +133,32 @@ public class UserAdapter extends AbstractUserAdapterFederatedStorage {
 
     @Override
     public boolean isEnabled() {
-        return true;
+        return enabled;
+    }
+
+    @Override
+    public void setEnabled(boolean enabled) {
+        throw new ReadOnlyException("Enabled status is read-only for external users");
     }
 
     @Override
     public boolean isEmailVerified() {
-        return true;
+        return emailVerified;
+    }
+
+    @Override
+    public void setEmailVerified(boolean verified) {
+        throw new ReadOnlyException("Email verification status is read-only for external users");
+    }
+
+    @Override
+    public Long getCreatedTimestamp() {
+        return createdTimestamp;
+    }
+
+    @Override
+    public void setCreatedTimestamp(Long timestamp) {
+        throw new ReadOnlyException("Creation timestamp is read-only for external users");
     }
 
     @Override
