@@ -12,6 +12,6 @@ public class CustomUserStorageFactory implements UserStorageProviderFactory<Cust
 
     @Override
     public String getId() {
-        return "my-custom-federation";
+        return "entity-federation-storage";
     }
 }
