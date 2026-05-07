@@ -9,27 +9,32 @@ import org.junit.jupiter.api.Test;
 
 import static io.restassured.RestAssured.given;
 import static org.hamcrest.Matchers.notNullValue;
+import org.jboss.logging.Logger;
 
 public class KeycloakIntegrationTest {
-
+    private static final Logger logger = Logger.getLogger(KeycloakIntegrationTest.class);
     @BeforeAll
     static void setup() {
-        RestAssured.baseURI = "http://localhost";
-        RestAssured.port = 8081;
+        String baseUri = getenvOrProperty("KEYCLOAK_BASE_URI", "http://localhost");
+        String portStr = getenvOrProperty("KEYCLOAK_PORT", "8081");
+        RestAssured.baseURI = baseUri;
+        try { RestAssured.port = Integer.parseInt(portStr); } catch (NumberFormatException ignored) { RestAssured.port = 8081; }
         RestAssured.enableLoggingOfRequestAndResponseIfValidationFails();
     }
 
     @Test
     @DisplayName("Kiểm tra luồng đăng nhập của người dùng từ hệ thống bên ngoài")
     void testFullFlow() {
-        System.out.println(">>> Đang bắt đầu gửi yêu cầu xác thực tới Keycloak...");
+        logger.info(">>> Đang bắt đầu gửi yêu cầu xác thực tới Keycloak...");
 
+        String username = getenvOrProperty("KEYCLOAK_TEST_USERNAME", "devtest");
+        String password = getenvOrProperty("KEYCLOAK_TEST_PASSWORD", "password123");
         given()
                 .contentType(ContentType.URLENC) // Tương đương "application/x-www-form-urlencoded"
                 .formParam("grant_type", "password")
                 .formParam("client_id", "test-client")
-                .formParam("username", "devtest")
-                .formParam("password", "password123")
+                .formParam("username", username)
+                .formParam("password", password)
                 .when()
                 .post("/realms/test-realm/protocol/openid-connect/token")
                 .then()
@@ -38,6 +43,12 @@ public class KeycloakIntegrationTest {
                 .body("access_token", notNullValue())
                 .body("expires_in", notNullValue());
 
-        System.out.println(">>> SUCCESS: Luồng Federation đã thông qua Adapter và xác thực thành công!");
+        logger.info(">>> SUCCESS: Luồng Federation đã thông qua Adapter và xác thực thành công!");
+    }
+
+    private static String getenvOrProperty(String key, String defaultVal) {
+        String v = System.getProperty(key);
+        if (v == null || v.isBlank()) v = System.getenv(key);
+        return (v == null || v.isBlank()) ? defaultVal : v;
     }
 }
