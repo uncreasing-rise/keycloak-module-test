@@ -21,7 +21,7 @@ public class CustomUserStorageProvider implements UserStorageProvider, UserLooku
     }
 
     @Override
-    public UserModel getUserByUsername(String username, RealmModel realm) {
+    public UserModel getUserByUsername(RealmModel realm, String username) {
         ExternalUser user = repository.findByUsername(username);
         if (user != null) {
             return new UserAdapter(session, realm, model, user.username, user.email);
@@ -30,13 +30,13 @@ public class CustomUserStorageProvider implements UserStorageProvider, UserLooku
     }
 
     @Override
-    public UserModel getUserById(String id, RealmModel realm) {
+    public UserModel getUserById(RealmModel realm, String id) {
         String externalId = id.split(":")[2];
-        return getUserByUsername(externalId, realm);
+        return getUserByUsername(realm, externalId);
     }
 
     @Override
-    public UserModel getUserByEmail(String email, RealmModel realm) {
+    public UserModel getUserByEmail(RealmModel realm, String email) {
         ExternalUser user = repository.findByEmail(email);
         return user != null ? new UserAdapter(session, realm, model, user.username, user.email) : null;
     }
