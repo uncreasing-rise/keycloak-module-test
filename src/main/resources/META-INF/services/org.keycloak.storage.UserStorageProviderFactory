@@ -1,1 +1,1 @@
-org.example.federation.CustomUserStorageFactory
+org.example.huesfederation.factory.HuesUserStorageProviderFactory
