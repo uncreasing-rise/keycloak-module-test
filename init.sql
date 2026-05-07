@@ -19,6 +19,18 @@ CREATE TABLE IF NOT EXISTS hues_user (
 );
 ALTER TABLE hues_user ADD COLUMN IF NOT EXISTS email_verified BOOLEAN DEFAULT TRUE;
 
+CREATE TABLE IF NOT EXISTS custom_wide_user (
+    id VARCHAR(255) PRIMARY KEY,
+    username VARCHAR(100) NOT NULL UNIQUE,
+    email VARCHAR(100),
+    password VARCHAR(255),
+    first_name VARCHAR(100),
+    last_name VARCHAR(100),
+    department VARCHAR(100),
+    created_at TIMESTAMP DEFAULT NOW(),
+    updated_at TIMESTAMP DEFAULT NOW()
+);
+
 CREATE TABLE IF NOT EXISTS hues_user_address (
     id SERIAL PRIMARY KEY,
     username VARCHAR(50) NOT NULL REFERENCES hues_user(username) ON DELETE CASCADE,

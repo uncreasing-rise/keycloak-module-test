@@ -2,7 +2,7 @@ version: '3.8'
 
 services:
   postgres:
-    image: postgres:15
+    image: postgres:16
     container_name: postgres_dev_test
     environment:
       POSTGRES_DB: keycloak
@@ -23,15 +23,14 @@ services:
       start_period: 10s
 
   keycloak:
-    image: quay.io/keycloak/keycloak:17.0.0
+    image: quay.io/keycloak/keycloak:26.6.1
     container_name: keycloak_dev_test
-    command: start-dev
+    command: >
+      start-dev
+      --import-realm
     environment:
-      JAVA_OPTS_APPEND: "-Djava.io.tmpdir=/tmp"
       KEYCLOAK_ADMIN: admin
       KEYCLOAK_ADMIN_PASSWORD: admin
-      # Keep KC_IMPORT if the user relies on it, though it might not be native to KC 17 Quarkus
-      KC_IMPORT: /opt/keycloak/import/realm.json
 
       KC_DB: postgres
       KC_DB_URL: jdbc:postgresql://postgres:5432/keycloak
@@ -41,7 +40,6 @@ services:
 
       KC_HTTP_ENABLED: "true"
       KC_HOSTNAME_STRICT: "false"
-      KC_HOSTNAME_STRICT_HTTPS: "false"
 
       KC_LOG_LEVEL: INFO
       KC_CACHE: local
@@ -49,7 +47,7 @@ services:
       - "8081:8080"
     volumes:
       - ./target/entityFederation.jar:/opt/keycloak/providers/entityFederation.jar
-      - ./realm-export.json:/opt/keycloak/import/realm.json
+      - ./realm-export.json:/opt/keycloak/data/import/realm-export.json
     depends_on:
       postgres:
         condition: service_healthy
