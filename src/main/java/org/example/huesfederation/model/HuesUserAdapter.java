@@ -1,5 +1,6 @@
 package org.example.huesfederation.model;
 
+import org.example.huesfederation.entity.HuesUserAddressEntity;
 import org.example.huesfederation.entity.HuesUserEntity;
 import org.keycloak.component.ComponentModel;
 import org.keycloak.common.util.MultivaluedHashMap;
@@ -7,6 +8,7 @@ import org.keycloak.models.KeycloakSession;
 import org.keycloak.models.RealmModel;
 import org.keycloak.models.UserModel;
 import org.keycloak.storage.ReadOnlyException;
+import org.keycloak.storage.StorageId;
 import org.keycloak.storage.adapter.AbstractUserAdapterFederatedStorage;
 
 import java.time.ZoneId;
@@ -18,24 +20,29 @@ import java.util.stream.Stream;
 
 public class HuesUserAdapter extends AbstractUserAdapterFederatedStorage {
 
-    private static final String ATTR_PHONE          = "phone";
-    private static final String ATTR_AVATAR_URL     = "avatarUrl";
-    private static final String ATTR_BIRTHDATE      = "birthDate";
-    private static final String ATTR_GENDER         = "gender";
-    private static final String ATTR_RELIGION_ID    = "religionId";
+    private static final String ATTR_PHONE = "phone";
+    private static final String ATTR_AVATAR_URL = "avatarUrl";
+    private static final String ATTR_BIRTHDATE = "birthDate";
+    private static final String ATTR_GENDER = "gender";
+    private static final String ATTR_RELIGION_ID = "religionId";
     private static final String ATTR_PHONE_VERIFIED = "phoneVerified";
-    private static final String ATTR_ENABLE         = "enabled";
-    private static final String ATTR_CREATED_AT     = "createdAt";
-    private static final String ATTR_UPDATED_AT     = "updatedAt";
-    private static final String ATTR_HOME_ADDRESS       = "homeAddress";
-    private static final String ATTR_TEMPORARY_ADDRESS  = "temporaryAddress";
-    private static final String ATTR_HOMETOWN_ADDRESS   = "hometownAddress";
+    private static final String ATTR_ENABLE = "enabled";
+    private static final String ATTR_CREATED_AT = "createdAt";
+    private static final String ATTR_UPDATED_AT = "updatedAt";
+    private static final String ATTR_HOME_ADDRESS = "homeAddress";
+    private static final String ATTR_TEMPORARY_ADDRESS = "temporaryAddress";
+    private static final String ATTR_HOMETOWN_ADDRESS = "hometownAddress";
+    private static final String ATTR_FULL_NAME = "fullName";
     private static final String LEGACY_ATTR_ADDRESS_PREFIX = "address_";
+
+    private static final ZoneId SYSTEM_ZONE = ZoneId.systemDefault();
+
     private static final Set<String> MANAGED_DB_ATTRIBUTES = Set.of(
             UserModel.USERNAME,
             UserModel.EMAIL,
             UserModel.FIRST_NAME,
             UserModel.LAST_NAME,
+            ATTR_FULL_NAME,
             ATTR_PHONE,
             ATTR_AVATAR_URL,
             ATTR_BIRTHDATE,
@@ -58,15 +65,30 @@ public class HuesUserAdapter extends AbstractUserAdapterFederatedStorage {
     );
 
     private final HuesUserEntity entity;
+    private final ComponentModel storageModel;
 
-    public HuesUserAdapter(KeycloakSession session, RealmModel realm,
-                           ComponentModel model, HuesUserEntity entity) {
+    private Map<String, List<String>> cachedAttributes;
+
+    public HuesUserAdapter(
+            KeycloakSession session,
+            RealmModel realm,
+            ComponentModel model,
+            HuesUserEntity entity
+    ) {
         super(session, realm, model);
         this.entity = entity;
+        this.storageModel = model;
     }
 
     @Override
-    public String getUsername() { return entity.getUsername(); }
+    public String getId() {
+        return StorageId.keycloakId(storageModel, entity.getUsername());
+    }
+
+    @Override
+    public String getUsername() {
+        return entity.getUsername();
+    }
 
     @Override
     public void setUsername(String username) {
@@ -74,122 +96,242 @@ public class HuesUserAdapter extends AbstractUserAdapterFederatedStorage {
     }
 
     @Override
-    public String getEmail() { return entity.getEmail(); }
+    public String getEmail() {
+        return entity.getEmail();
+    }
 
     @Override
-    public String getFirstName() { return entity.getName(); }
+    public void setEmail(String email) {
+        throw new ReadOnlyException("Email is read-only");
+    }
 
     @Override
-    public String getLastName() { return null; }
+    public String getFirstName() {
+        return entity.getName();
+    }
 
     @Override
-    public boolean isEnabled() { return entity.isEnabled(); }
+    public void setFirstName(String firstName) {
+        throw new ReadOnlyException("First name is read-only");
+    }
+
+    @Override
+    public String getLastName() {
+        // Return empty string instead of null for consistency
+        return "";
+    }
+
+    @Override
+    public void setLastName(String lastName) {
+        throw new ReadOnlyException("Last name is read-only");
+    }
+
+    @Override
+    public boolean isEnabled() {
+        return entity.isEnabled();
+    }
+
+    @Override
+    public void setEnabled(boolean enabled) {
+        throw new ReadOnlyException("Enabled status is read-only");
+    }
 
     @Override
     public boolean isEmailVerified() {
-        Boolean emailVerified = entity.getEmailVerified();
-        return emailVerified == null || emailVerified;
+        Boolean verified = entity.getEmailVerified();
+        return verified == null || verified;
+    }
+
+    @Override
+    public void setEmailVerified(boolean verified) {
+        throw new ReadOnlyException("Email verified status is read-only");
     }
 
     @Override
     public Long getCreatedTimestamp() {
+
         if (entity.getCreatedAt() != null) {
-            return entity.getCreatedAt().atZone(ZoneId.systemDefault()).toInstant().toEpochMilli();
+            return entity.getCreatedAt()
+                    .atZone(SYSTEM_ZONE)
+                    .toInstant()
+                    .toEpochMilli();
         }
+
         if (entity.getUpdatedAt() != null) {
-            return entity.getUpdatedAt().atZone(ZoneId.systemDefault()).toInstant().toEpochMilli();
+            return entity.getUpdatedAt()
+                    .atZone(SYSTEM_ZONE)
+                    .toInstant()
+                    .toEpochMilli();
         }
-        Long createdTimestamp = super.getCreatedTimestamp();
-        if (createdTimestamp != null) {
-            return createdTimestamp;
-        }
-        return System.currentTimeMillis();
+
+        Long fallback = super.getCreatedTimestamp();
+
+        return fallback != null
+                ? fallback
+                : System.currentTimeMillis();
+    }
+
+    @Override
+    public void setCreatedTimestamp(Long timestamp) {
+        throw new ReadOnlyException("Creation timestamp is read-only");
     }
 
     @Override
     public Map<String, List<String>> getAttributes() {
-        Map<String, List<String>> attrs = super.getAttributes();
-        MultivaluedHashMap<String, String> allAttrs = new MultivaluedHashMap<>();
-        allAttrs.putAll(attrs);
-        allAttrs.keySet().removeIf(HuesUserAdapter::isManagedDbAttributeKey);
 
-        // Ghi đè dữ liệu từ Database riêng của mình
-        putIfPresent(allAttrs, ATTR_PHONE,           entity.getPhone());
-        putIfPresent(allAttrs, ATTR_AVATAR_URL,      entity.getAvatarUrl());
+        if (cachedAttributes != null) {
+            return cachedAttributes;
+        }
 
-        if (entity.getBirthdate() != null)
-            putIfPresent(allAttrs, ATTR_BIRTHDATE, entity.getBirthdate().toString());
+        MultivaluedHashMap<String, String> attrs = new MultivaluedHashMap<>();
 
-        if (entity.getGender() != null)
-            putIfPresent(allAttrs, ATTR_GENDER, entity.getGender().toString());
+        attrs.putAll(super.getAttributes());
 
-        if (entity.getReligionId() != null)
-            putIfPresent(allAttrs, ATTR_RELIGION_ID, entity.getReligionId().toString());
+        attrs.keySet().removeIf(HuesUserAdapter::isManagedDbAttributeKey);
 
-        putIfPresent(allAttrs, ATTR_PHONE_VERIFIED, String.valueOf(Boolean.TRUE.equals(entity.getPhoneVerified())));
-        putIfPresent(allAttrs, ATTR_ENABLE, String.valueOf(entity.isEnabled()));
+        putIfPresent(attrs, UserModel.USERNAME, entity.getUsername());
+        putIfPresent(attrs, UserModel.EMAIL, entity.getEmail());
+        putIfPresent(attrs, UserModel.FIRST_NAME, entity.getName());
+        putIfPresent(attrs, ATTR_FULL_NAME, entity.getName());
+
+        putIfPresent(attrs, ATTR_PHONE, entity.getPhone());
+        putIfPresent(attrs, ATTR_AVATAR_URL, entity.getAvatarUrl());
+
+        putIfPresent(
+                attrs,
+                ATTR_PHONE_VERIFIED,
+                Boolean.toString(Boolean.TRUE.equals(entity.getPhoneVerified()))
+        );
+
+        putIfPresent(
+                attrs,
+                ATTR_ENABLE,
+                Boolean.toString(entity.isEnabled())
+        );
+
+        if (entity.getBirthdate() != null) {
+            putIfPresent(attrs, ATTR_BIRTHDATE, entity.getBirthdate().toString());
+        }
+
+        if (entity.getGender() != null) {
+            putIfPresent(attrs, ATTR_GENDER, entity.getGender().toString());
+        }
+
+        if (entity.getReligionId() != null) {
+            putIfPresent(attrs, ATTR_RELIGION_ID, entity.getReligionId().toString());
+        }
 
         if (entity.getCreatedAt() != null) {
-            putIfPresent(allAttrs, ATTR_CREATED_AT, entity.getCreatedAt().toString());
+            putIfPresent(attrs, ATTR_CREATED_AT, entity.getCreatedAt().toString());
         }
 
         if (entity.getUpdatedAt() != null) {
-            putIfPresent(allAttrs, ATTR_UPDATED_AT, entity.getUpdatedAt().toString());
+            putIfPresent(attrs, ATTR_UPDATED_AT, entity.getUpdatedAt().toString());
         }
 
-        // Xử lý Addresses (Lazy loading thông qua JPA entity)
         if (entity.getAddresses() != null) {
             entity.getAddresses().stream()
                     .filter(Objects::nonNull)
-                    .filter(addr -> addr.getAddressType() != null)
-                    .forEach(addr -> putAddressAttributes(allAttrs, addr));
+                    .filter(address -> address.getAddressType() != null)
+                    .forEach(address -> putAddressAttributes(attrs, address));
         }
 
-        return allAttrs;
-    }
+        cachedAttributes = attrs;
 
-    @Override
-    public Stream<String> getAttributeStream(String name) {
-        Map<String, List<String>> attributes = getAttributes();
-        return attributes.containsKey(name) ? attributes.get(name).stream() : Stream.empty();
+        return cachedAttributes;
     }
 
     @Override
     public String getFirstAttribute(String name) {
-        return getAttributeStream(name).findFirst().orElse(null);
+
+        return switch (name) {
+
+            case UserModel.USERNAME ->
+                    entity.getUsername();
+
+            case UserModel.EMAIL ->
+                    entity.getEmail();
+
+            case UserModel.FIRST_NAME, ATTR_FULL_NAME ->
+                    entity.getName();
+
+            case ATTR_PHONE ->
+                    entity.getPhone();
+
+            case ATTR_AVATAR_URL ->
+                    entity.getAvatarUrl();
+
+            case ATTR_PHONE_VERIFIED ->
+                    Boolean.toString(Boolean.TRUE.equals(entity.getPhoneVerified()));
+
+            case ATTR_ENABLE ->
+                    Boolean.toString(entity.isEnabled());
+
+            case ATTR_BIRTHDATE ->
+                    entity.getBirthdate() != null
+                            ? entity.getBirthdate().toString()
+                            : null;
+
+            case ATTR_GENDER ->
+                    entity.getGender() != null
+                            ? entity.getGender().toString()
+                            : null;
+
+            case ATTR_RELIGION_ID ->
+                    entity.getReligionId() != null
+                            ? entity.getReligionId().toString()
+                            : null;
+
+            default ->
+                    super.getFirstAttribute(name);
+        };
     }
 
+    @Override
+    public Stream<String> getAttributeStream(String name) {
+
+        String value = getFirstAttribute(name);
+
+        return Stream.ofNullable(value);
+
+    }
 
     private static boolean isManagedDbAttributeKey(String name) {
-        return MANAGED_DB_ATTRIBUTES.contains(name) || name.startsWith(LEGACY_ATTR_ADDRESS_PREFIX);
+        return MANAGED_DB_ATTRIBUTES.contains(name)
+                || name.startsWith(LEGACY_ATTR_ADDRESS_PREFIX);
     }
 
-    private static void putIfPresent(MultivaluedHashMap<String, String> attrs, String key, String value) {
+    private static void putIfPresent(
+            MultivaluedHashMap<String, String> attrs,
+            String key,
+            String value
+    ) {
+
         if (value != null && !value.isBlank()) {
             attrs.putSingle(key, value);
         }
     }
 
-    private static void putAddressAttributes(MultivaluedHashMap<String, String> attrs, org.example.huesfederation.entity.HuesUserAddressEntity addr) {
-        Integer t = addr.getAddressType();
-        String key = null;
-        if (t != null) {
-            switch (t) {
-                case 1:
-                    key = ATTR_HOME_ADDRESS;
-                    break;
-                case 2:
-                    key = ATTR_TEMPORARY_ADDRESS;
-                    break;
-                case 3:
-                    key = ATTR_HOMETOWN_ADDRESS;
-                    break;
-                default:
-                    key = null;
-            }
-        }
-        if (key == null) return;
-        putIfPresent(attrs, key, addr.getFullAddress());
-    }
+    private static void putAddressAttributes(
+            MultivaluedHashMap<String, String> attrs,
+            HuesUserAddressEntity address
+    ) {
 
+        String key = switch (address.getAddressType()) {
+            case 1 -> ATTR_HOME_ADDRESS;
+            case 2 -> ATTR_TEMPORARY_ADDRESS;
+            case 3 -> ATTR_HOMETOWN_ADDRESS;
+            default -> null;
+        };
+
+        if (key == null) {
+            return;
+        }
+
+        String fullAddress = address.getFullAddress();
+
+        if (fullAddress != null && !fullAddress.isBlank()) {
+            attrs.putSingle(key, fullAddress);
+        }
+    }
 }
