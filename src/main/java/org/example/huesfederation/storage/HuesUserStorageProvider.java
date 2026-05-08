@@ -51,7 +51,7 @@ public class HuesUserStorageProvider implements
     public UserModel getUserByUsername(RealmModel realm, String username) {
         if (username == null || username.isBlank()) return null;
 
-        logger.debugf("Fetching user by username: %s in realm: %s", username, realm.getName());
+        logger.debugf("Fetching user by username in realm: %s", realm.getName());
         try {
             return em.createQuery("SELECT u FROM HuesUserEntity u WHERE u.username = :username", HuesUserEntity.class)
                     .setParameter("username", username)
@@ -61,8 +61,8 @@ public class HuesUserStorageProvider implements
                     .map(user -> toAdapter(realm, user))
                     .orElse(null);
         } catch (PersistenceException e) {
-            logger.errorf(e, "Failed to fetch user by username: %s", username);
-            return null;
+            logger.error("Failed to fetch user by username", e);
+            throw new IllegalStateException("User lookup by username failed", e);
         }
     }
 
@@ -70,7 +70,7 @@ public class HuesUserStorageProvider implements
     public UserModel getUserByEmail(RealmModel realm, String email) {
         if (email == null || email.isBlank()) return null;
 
-        logger.debugf("Fetching user by email: %s", email);
+        logger.debug("Fetching user by email");
         try {
             return em.createNamedQuery(HuesUserEntity.QUERY_GET_BY_EMAIL, HuesUserEntity.class)
                     .setParameter("email", email)
@@ -80,8 +80,8 @@ public class HuesUserStorageProvider implements
                     .map(user -> toAdapter(realm, user))
                     .orElse(null);
         } catch (PersistenceException e) {
-            logger.errorf(e, "Failed to fetch user by email: %s", email);
-            return null;
+            logger.error("Failed to fetch user by email", e);
+            throw new IllegalStateException("User lookup by email failed", e);
         }
     }
 
@@ -100,14 +100,14 @@ public class HuesUserStorageProvider implements
                     .intValue();
         } catch (PersistenceException e) {
             logger.error("Failed to get users count", e);
-            return 0;
+            throw new IllegalStateException("User count query failed", e);
         }
     }
 
     @Override
     public Stream<UserModel> searchForUserStream(RealmModel realm, Map<String, String> params, Integer first, Integer max) {
         String term = resolveSearchTerm(params);
-        logger.debugf("Searching users with term: %s, first: %d, max: %d", term, first, max);
+        logger.debugf("Searching users with term: %s, first: %s, max: %s", term, first, max);
 
         try {
             TypedQuery<String> idQuery;
@@ -137,7 +137,7 @@ public class HuesUserStorageProvider implements
                     .map(user -> toAdapter(realm, user));
         } catch (PersistenceException e) {
             logger.error("Failed to search users", e);
-            return Stream.empty();
+            throw new IllegalStateException("User search query failed", e);
         }
     }
 
