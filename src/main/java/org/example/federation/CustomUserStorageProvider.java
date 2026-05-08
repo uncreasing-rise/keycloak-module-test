@@ -6,6 +6,7 @@ import org.keycloak.credential.CredentialInputValidator;
 import org.keycloak.models.KeycloakSession;
 import org.keycloak.models.RealmModel;
 import org.keycloak.models.UserModel;
+import org.keycloak.storage.StorageId;
 import org.keycloak.storage.UserStorageProvider;
 import org.keycloak.storage.user.UserLookupProvider;
 
@@ -31,7 +32,7 @@ public class CustomUserStorageProvider implements UserStorageProvider, UserLooku
 
     @Override
     public UserModel getUserById(RealmModel realm, String id) {
-        String externalId = id.split(":")[2];
+        String externalId = StorageId.externalId(id);
         return getUserByUsername(realm, externalId);
     }
 
