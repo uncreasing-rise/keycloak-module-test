@@ -4,16 +4,13 @@ import org.jboss.logging.Logger;
 import org.keycloak.authentication.AuthenticationFlowContext;
 import org.keycloak.authentication.AuthenticationFlowError;
 import org.keycloak.authentication.Authenticator;
-import java.lang.reflect.Method;
+import org.keycloak.authentication.authenticators.broker.AbstractIdpAuthenticator;
+import org.keycloak.authentication.authenticators.broker.util.SerializedBrokeredIdentityContext;
 import org.keycloak.models.KeycloakSession;
 import org.keycloak.models.RealmModel;
 import org.keycloak.models.UserModel;
 import org.keycloak.sessions.AuthenticationSessionModel;
 
-/**
- * Authenticator that attempts to automatically link a VNeID brokered identity
- * to an existing local user using the CCCD (citizen identifier).
- */
 public class VNeIDAccountLinkingAuthenticator implements Authenticator {
 
     private static final Logger logger = Logger.getLogger(VNeIDAccountLinkingAuthenticator.class);
@@ -22,25 +19,15 @@ public class VNeIDAccountLinkingAuthenticator implements Authenticator {
     public void authenticate(AuthenticationFlowContext context) {
         AuthenticationSessionModel authSession = context.getAuthenticationSession();
 
-        // Attempt to read the serialized brokered identity context via reflection
-        // (compatibility across Keycloak versions). Fall back to auth notes if unavailable.
         String cccd = null;
-        try {
-            Class<?> sClass = Class.forName("org.keycloak.broker.provider.util.SerializedBrokeredIdentityContext");
-            Method read = sClass.getMethod("readFromAuthenticationSession", AuthenticationSessionModel.class, String.class);
-            Object brokerCtx = read.invoke(null, authSession, "BROKERED_CONTEXT");
-            if (brokerCtx != null) {
-                Method getUserAttr = brokerCtx.getClass().getMethod("getUserAttribute", String.class);
-                Object attr = getUserAttr.invoke(brokerCtx, VNeIDIdentityProvider.VNEID_CCCD);
-                if (attr != null) cccd = attr.toString();
-            }
-        } catch (ClassNotFoundException ignored) {
-            // SerializedBrokeredIdentityContext not present in this Keycloak version; use auth-note fallback
-        } catch (Exception e) {
-            logger.debug("Failed to read brokered context via reflection", e);
+        SerializedBrokeredIdentityContext brokerCtx = SerializedBrokeredIdentityContext.readFromAuthenticationSession(
+                authSession,
+                AbstractIdpAuthenticator.BROKERED_CONTEXT_NOTE
+        );
+        if (brokerCtx != null) {
+            cccd = brokerCtx.getFirstAttribute(VNeIDIdentityProvider.VNEID_CCCD);
         }
 
-        // Fallback: identity provider may have stored CCCD as an authentication note
         if (cccd == null) {
             cccd = authSession.getAuthNote(VNeIDIdentityProvider.VNEID_CCCD);
         }
@@ -51,19 +38,23 @@ public class VNeIDAccountLinkingAuthenticator implements Authenticator {
             return;
         }
 
-        logger.debugf("Attempting to auto-link VNeID identity with CCCD: %s", cccd);
+        logger.debug("Attempting to auto-link VNeID identity using brokered citizen identifier");
 
-        // Lookup local user by CCCD (stored as username in this deployment)
         UserModel existingUser = context.getSession().users().getUserByUsername(context.getRealm(), cccd);
 
         if (existingUser != null) {
-            logger.infof("Found existing Hue-S user for CCCD: %s. Linking VNeID identity...", cccd);
+            if (!existingUser.isEnabled()) {
+                logger.warn("Found matching Hue-S user account, but it is disabled. Linking denied.");
+                context.failure(AuthenticationFlowError.USER_DISABLED);
+                return;
+            }
+
+            logger.info("Found existing Hue-S user. Linking VNeID identity.");
             
-            // Associate the brokered identity with the located local user
             context.setUser(existingUser);
             context.success();
         } else {
-            logger.infof("No existing Hue-S user found for CCCD: %s. Proceeding to registration flow.", cccd);
+            logger.info("No existing Hue-S user found. Proceeding to registration flow.");
             context.attempted();
         }
     }

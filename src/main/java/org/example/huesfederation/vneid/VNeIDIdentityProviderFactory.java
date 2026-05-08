@@ -5,10 +5,8 @@ import org.keycloak.broker.provider.AbstractIdentityProviderFactory;
 import org.keycloak.models.IdentityProviderModel;
 import org.keycloak.models.KeycloakSession;
 
-/**
- * Phase 1: Factory for VNeID Identity Provider.
- */
-public class VNeIDIdentityProviderFactory extends AbstractIdentityProviderFactory<VNeIDIdentityProvider> {
+public class VNeIDIdentityProviderFactory
+        extends AbstractIdentityProviderFactory<VNeIDIdentityProvider> {
 
     public static final String PROVIDER_ID = "vneid-oidc";
 

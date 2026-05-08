@@ -11,12 +11,13 @@ import org.keycloak.provider.ProviderConfigProperty;
 import java.util.Collections;
 import java.util.List;
 
-/**
- * Phase 3: Factory for VNeID Account Linking Authenticator.
- */
+
 public class VNeIDAccountLinkingAuthenticatorFactory implements AuthenticatorFactory {
 
     public static final String PROVIDER_ID = "vneid-account-linking";
+
+    private static final VNeIDAccountLinkingAuthenticator INSTANCE =
+            new VNeIDAccountLinkingAuthenticator();
 
     @Override
     public String getDisplayType() {
@@ -25,7 +26,7 @@ public class VNeIDAccountLinkingAuthenticatorFactory implements AuthenticatorFac
 
     @Override
     public String getReferenceCategory() {
-        return "linking";
+        return "identity-provider-redirector";
     }
 
     @Override
@@ -37,7 +38,6 @@ public class VNeIDAccountLinkingAuthenticatorFactory implements AuthenticatorFac
     public AuthenticationExecutionModel.Requirement[] getRequirementChoices() {
         return new AuthenticationExecutionModel.Requirement[] {
                 AuthenticationExecutionModel.Requirement.REQUIRED,
-                AuthenticationExecutionModel.Requirement.ALTERNATIVE,
                 AuthenticationExecutionModel.Requirement.DISABLED
         };
     }
@@ -59,7 +59,7 @@ public class VNeIDAccountLinkingAuthenticatorFactory implements AuthenticatorFac
 
     @Override
     public Authenticator create(KeycloakSession session) {
-        return new VNeIDAccountLinkingAuthenticator();
+        return INSTANCE;
     }
 
     @Override
