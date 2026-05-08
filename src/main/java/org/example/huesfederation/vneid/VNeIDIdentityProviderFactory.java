@@ -8,15 +8,30 @@ import org.keycloak.provider.ProviderConfigurationBuilder;
 
 import java.util.List;
 
+/**
+ * Registers {@link VNeIDIdentityProvider} as a Keycloak identity-provider SPI.
+ *
+ * <p>The factory is discovered via
+ * {@code META-INF/services/org.keycloak.broker.provider.IdentityProviderFactory}.
+ */
 public class VNeIDIdentityProviderFactory
         extends AbstractIdentityProviderFactory<VNeIDIdentityProvider> {
 
     public static final String PROVIDER_ID = "vneid-oidc";
 
     @Override
+    public String getId() {
+        return PROVIDER_ID;
+    }
+
+    @Override
     public String getName() {
         return "VNeID SSO (Hue-S)";
     }
+
+    // -------------------------------------------------------------------------
+    // Factory contract
+    // -------------------------------------------------------------------------
 
     @Override
     public VNeIDIdentityProvider create(KeycloakSession session, IdentityProviderModel model) {
@@ -28,37 +43,61 @@ public class VNeIDIdentityProviderFactory
         return new VNeIDIdentityProviderConfig();
     }
 
-    @Override
-    public String getId() {
-        return PROVIDER_ID;
-    }
+    // -------------------------------------------------------------------------
+    // Admin UI configuration properties
+    // -------------------------------------------------------------------------
 
     @Override
     public List<ProviderConfigProperty> getConfigProperties() {
         return ProviderConfigurationBuilder.create()
-                .property().name("mtlsKeystorePath")
+
+                // -- mTLS: client certificate ----------------------------------
+
+                .property()
+                .name(VNeIDIdentityProviderConfig.KEY_MTLS_KEYSTORE_PATH)
                 .label("mTLS Keystore Path")
-                .helpText("Path to the .p12 or .jks file containing the VNeID client certificate.")
+                .helpText(
+                        "Absolute filesystem path to the PKCS#12 (.p12) file containing " +
+                                "the VNeID client certificate. " +
+                                "In clustered or containerised deployments this path must be " +
+                                "identical on every node (e.g. via a shared volume or secret mount). " +
+                                "Leave blank to disable mTLS."
+                )
                 .type(ProviderConfigProperty.STRING_TYPE)
                 .add()
-                
-                .property().name("mtlsKeystorePassword")
+
+                .property()
+                .name(VNeIDIdentityProviderConfig.KEY_MTLS_KEYSTORE_PASSWORD)
                 .label("mTLS Keystore Password")
-                .helpText("Password for the keystore.")
+                .helpText("Password protecting the keystore file. Stored encrypted.")
                 .type(ProviderConfigProperty.PASSWORD)
+                .secret(true)   // encrypted in DB; masked in admin UI
                 .add()
 
-                .property().name("mtlsPrivateKeyPassword")
+                .property()
+                .name(VNeIDIdentityProviderConfig.KEY_MTLS_PRIVATE_KEY_PASSWORD)
                 .label("mTLS Private Key Password")
-                .helpText("Password for the private key inside the keystore.")
+                .helpText(
+                        "Password for the private key entry inside the keystore. " +
+                                "Often identical to the keystore password. Stored encrypted."
+                )
                 .type(ProviderConfigProperty.PASSWORD)
+                .secret(true)   // encrypted in DB; masked in admin UI
                 .add()
 
-                .property().name("jweDecryptionKeyAlias")
+                // -- JWE decryption --------------------------------------------
+
+                .property()
+                .name(VNeIDIdentityProviderConfig.KEY_JWE_DECRYPTION_KEY_ALIAS)
                 .label("JWE Decryption Key Alias")
-                .helpText("Alias of the private key in the realm keys used to decrypt VNeID JWE payloads.")
+                .helpText(
+                        "Alias of the realm RSA key used to decrypt JWE-encrypted " +
+                                "VNeID token responses. " +
+                                "Leave blank to use the realm's current active RSA key."
+                )
                 .type(ProviderConfigProperty.STRING_TYPE)
                 .add()
+
                 .build();
     }
 }
