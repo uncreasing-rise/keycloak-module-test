@@ -79,6 +79,9 @@ public class HuesUserEntity {
     @Column(name = "religion_id")
     private Integer religionId;
 
+    @Column(name = "citizen_id", length = 20, unique = true)
+    private String citizenId;
+
     @Column(name = "enabled")
     private Boolean enabled;
 
@@ -175,6 +178,14 @@ public class HuesUserEntity {
 
     public void setReligionId(Integer religionId) {
         this.religionId = religionId;
+    }
+
+    public String getCitizenId() {
+        return citizenId;
+    }
+
+    public void setCitizenId(String citizenId) {
+        this.citizenId = citizenId;
     }
 
     public boolean isEnabled() {
