@@ -148,6 +148,19 @@ public class HuesUserStorageProvider implements
 
     @Override
     public Stream<UserModel> searchForUserByUserAttributeStream(RealmModel realm, String attrName, String attrValue) {
+        if (org.example.huesfederation.vneid.VNeIDIdentityProvider.VNEID_CCCD.equals(attrName)) {
+            logger.debugf("Searching user by CCCD: %s", attrValue);
+            try {
+                return em.createQuery("SELECT u FROM HuesUserEntity u WHERE u.citizenId = :cccd", HuesUserEntity.class)
+                        .setParameter("cccd", attrValue)
+                        .setHint(HINT_LOAD_GRAPH, em.getEntityGraph(HuesUserEntity.GRAPH_USER_WITH_ADDRESSES))
+                        .getResultStream()
+                        .map(user -> toAdapter(realm, user));
+            } catch (PersistenceException e) {
+                logger.error("Failed to search user by CCCD", e);
+                return Stream.empty();
+            }
+        }
         return Stream.empty();
     }
 
