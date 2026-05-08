@@ -2,6 +2,7 @@ package org.example.huesfederation.storage.model;
 
 import org.example.huesfederation.jpa.entities.HuesUserAddressEntity;
 import org.example.huesfederation.jpa.entities.HuesUserEntity;
+import org.example.huesfederation.vneid.VNeIDIdentityProvider;
 import org.jboss.logging.Logger;
 import org.keycloak.common.util.MultivaluedHashMap;
 import org.keycloak.component.ComponentModel;
@@ -140,6 +141,7 @@ public class HuesUserAdapter extends AbstractUserAdapterFederatedStorage {
         if (entity.getBirthdate() != null) putIfNotNull(attrs, ATTR_BIRTHDATE, entity.getBirthdate().toString());
         if (entity.getGender() != null) putIfNotNull(attrs, ATTR_GENDER, entity.getGender().toString());
         if (entity.getReligionId() != null) putIfNotNull(attrs, ATTR_RELIGION_ID, entity.getReligionId().toString());
+        if (entity.getCitizenId() != null) putIfNotNull(attrs, VNeIDIdentityProvider.VNEID_CCCD, entity.getCitizenId());
         if (entity.getCreatedAt() != null) putIfNotNull(attrs, ATTR_CREATED_AT, entity.getCreatedAt().toString());
         if (entity.getUpdatedAt() != null) putIfNotNull(attrs, ATTR_UPDATED_AT, entity.getUpdatedAt().toString());
 
@@ -166,6 +168,7 @@ public class HuesUserAdapter extends AbstractUserAdapterFederatedStorage {
             case ATTR_BIRTHDATE -> Objects.toString(entity.getBirthdate(), null);
             case ATTR_GENDER -> Objects.toString(entity.getGender(), null);
             case ATTR_RELIGION_ID -> Objects.toString(entity.getReligionId(), null);
+            case VNeIDIdentityProvider.VNEID_CCCD -> entity.getCitizenId();
             case ATTR_HOME_ADDRESS -> getAddressString(1);
             case ATTR_TEMPORARY_ADDRESS -> getAddressString(2);
             case ATTR_HOMETOWN_ADDRESS -> getAddressString(3);
