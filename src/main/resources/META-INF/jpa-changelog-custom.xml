@@ -279,4 +279,78 @@
 
     </changeSet>
 
+
+    <!-- ========================================================= -->
+    <!-- V7 -->
+    <!-- Align custom_wide_user with CustomUserEntity -->
+    <!-- ========================================================= -->
+    <changeSet id="v7-custom-wide-user-add-first-name"
+               author="admin">
+        <preConditions onFail="MARK_RAN">
+            <tableExists tableName="custom_wide_user"/>
+            <not>
+                <columnExists tableName="custom_wide_user" columnName="first_name"/>
+            </not>
+        </preConditions>
+        <addColumn tableName="custom_wide_user">
+            <column name="first_name" type="VARCHAR(255)"/>
+        </addColumn>
+    </changeSet>
+
+    <changeSet id="v8-custom-wide-user-add-last-name"
+               author="admin">
+        <preConditions onFail="MARK_RAN">
+            <tableExists tableName="custom_wide_user"/>
+            <not>
+                <columnExists tableName="custom_wide_user" columnName="last_name"/>
+            </not>
+        </preConditions>
+        <addColumn tableName="custom_wide_user">
+            <column name="last_name" type="VARCHAR(255)"/>
+        </addColumn>
+    </changeSet>
+
+    <!-- ========================================================= -->
+    <!-- V9 -->
+    <!-- Add account metadata used by CustomUserAdapter -->
+    <!-- ========================================================= -->
+    <changeSet id="v9-custom-wide-user-add-enabled"
+               author="admin">
+        <preConditions onFail="MARK_RAN">
+            <tableExists tableName="custom_wide_user"/>
+            <not>
+                <columnExists tableName="custom_wide_user" columnName="enabled"/>
+            </not>
+        </preConditions>
+        <addColumn tableName="custom_wide_user">
+            <column name="enabled" type="BOOLEAN" defaultValueBoolean="true"/>
+        </addColumn>
+    </changeSet>
+
+    <changeSet id="v10-custom-wide-user-add-email-verified"
+               author="admin">
+        <preConditions onFail="MARK_RAN">
+            <tableExists tableName="custom_wide_user"/>
+            <not>
+                <columnExists tableName="custom_wide_user" columnName="email_verified"/>
+            </not>
+        </preConditions>
+        <addColumn tableName="custom_wide_user">
+            <column name="email_verified" type="BOOLEAN" defaultValueBoolean="false"/>
+        </addColumn>
+    </changeSet>
+
+    <changeSet id="v11-custom-wide-user-add-created-at"
+               author="admin">
+        <preConditions onFail="MARK_RAN">
+            <tableExists tableName="custom_wide_user"/>
+            <not>
+                <columnExists tableName="custom_wide_user" columnName="created_at"/>
+            </not>
+        </preConditions>
+        <addColumn tableName="custom_wide_user">
+            <column name="created_at" type="TIMESTAMP" defaultValueComputed="CURRENT_TIMESTAMP"/>
+        </addColumn>
+    </changeSet>
+
 </databaseChangeLog>
