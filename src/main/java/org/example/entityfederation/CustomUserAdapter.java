@@ -10,6 +10,7 @@ import org.keycloak.storage.adapter.AbstractUserAdapterFederatedStorage;
 
 import java.util.List;
 import java.util.Map;
+import java.time.ZoneId;
 import java.util.stream.Stream;
 
 /**
@@ -19,6 +20,7 @@ import java.util.stream.Stream;
 public class CustomUserAdapter extends AbstractUserAdapterFederatedStorage {
 
     public static final String ATTR_DEPARTMENT = "department";
+    private static final ZoneId SYSTEM_ZONE = ZoneId.systemDefault();
 
     private final CustomUserEntity entity;
     private final ComponentModel storageModel;
@@ -81,28 +83,30 @@ public class CustomUserAdapter extends AbstractUserAdapterFederatedStorage {
 
     @Override
     public boolean isEnabled() {
-        return true;
+        return entity.isEnabled();
     }
 
     @Override
     public void setEnabled(boolean enabled) {
-        // Operation not supported by this adapter
+        entity.setEnabled(enabled);
     }
 
     @Override
     public boolean isEmailVerified() {
-        return true;
+        return entity.isEmailVerified();
     }
 
     @Override
     public void setEmailVerified(boolean verified) {
-        // No-op for this implementation
+        entity.setEmailVerified(verified);
     }
 
     @Override
     public Long getCreatedTimestamp() {
-        // Return current time as a fallback when created timestamp is not persisted
-        return System.currentTimeMillis();
+        if (entity.getCreatedAt() != null) {
+            return entity.getCreatedAt().atZone(SYSTEM_ZONE).toInstant().toEpochMilli();
+        }
+        return super.getCreatedTimestamp();
     }
 
     @Override

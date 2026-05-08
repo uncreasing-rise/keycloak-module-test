@@ -60,8 +60,8 @@ public class CustomUserStorageProvider implements
             CustomUserEntity entity = em.find(CustomUserEntity.class, externalId);
             return entity == null ? null : toAdapter(realm, entity);
         } catch (PersistenceException e) {
-            logger.errorf(e, "Failed to find user by id: %s", externalId);
-            return null;
+            logger.error("Failed to find user by id", e);
+            throw new IllegalStateException("User lookup by id failed", e);
         }
     }
 
@@ -78,8 +78,8 @@ public class CustomUserStorageProvider implements
                     .map(e -> toAdapter(realm, e))
                     .orElse(null);
         } catch (PersistenceException e) {
-            logger.errorf(e, "Failed to find user by username: %s", username);
-            return null;
+            logger.error("Failed to find user by username", e);
+            throw new IllegalStateException("User lookup by username failed", e);
         }
     }
 
@@ -96,8 +96,8 @@ public class CustomUserStorageProvider implements
                     .map(e -> toAdapter(realm, e))
                     .orElse(null);
         } catch (PersistenceException e) {
-            logger.errorf(e, "Failed to find user by email: %s", email);
-            return null;
+            logger.error("Failed to find user by email", e);
+            throw new IllegalStateException("User lookup by email failed", e);
         }
     }
 
@@ -109,7 +109,7 @@ public class CustomUserStorageProvider implements
                     .intValue();
         } catch (PersistenceException e) {
             logger.error("Failed to count users", e);
-            return 0;
+            throw new IllegalStateException("User count query failed", e);
         }
     }
 
@@ -155,26 +155,33 @@ public class CustomUserStorageProvider implements
             return false;
         }
 
+        String challengeResponse = input.getChallengeResponse();
+        if (challengeResponse == null) {
+            return false;
+        }
+
         try {
-            return BCrypt.checkpw(input.getChallengeResponse(), entity.getPassword());
-        } catch (Exception e) {
-            logger.warnf(e, "BCrypt check failed for user '%s'", user.getUsername());
+            return BCrypt.checkpw(challengeResponse, entity.getPassword());
+        } catch (IllegalArgumentException e) {
+            logger.warn("BCrypt check failed for external credential", e);
             return false;
         }
     }
 
     @Override
     public UserModel addUser(RealmModel realm, String username) {
-        logger.infov("Adding new external user: {0}", username);
+        logger.info("Adding new external user");
         try {
             CustomUserEntity entity = new CustomUserEntity();
             entity.setId(UUID.randomUUID().toString());
             entity.setUsername(username);
+            entity.setEnabled(true);
+            entity.setEmailVerified(false);
             em.persist(entity);
             return toAdapter(realm, entity);
         } catch (PersistenceException e) {
-            logger.errorf(e, "Failed to add user: %s", username);
-            return null;
+            logger.error("Failed to add user", e);
+            throw new IllegalStateException("User creation failed", e);
         }
     }
 
@@ -185,13 +192,13 @@ public class CustomUserStorageProvider implements
             CustomUserEntity entity = em.find(CustomUserEntity.class, externalId);
             if (entity != null) {
                 em.remove(entity);
-                logger.infov("Removed external user: {0}", user.getUsername());
+                logger.info("Removed external user");
                 return true;
             }
             return false;
         } catch (PersistenceException e) {
-            logger.errorf(e, "Failed to remove user: %s", externalId);
-            return false;
+            logger.error("Failed to remove user", e);
+            throw new IllegalStateException("User removal failed", e);
         }
     }
 
