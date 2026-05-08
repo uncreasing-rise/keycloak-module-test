@@ -28,7 +28,10 @@ public class KeycloakIntegrationTest {
         logger.info(">>> Đang bắt đầu gửi yêu cầu xác thực tới Keycloak...");
 
         String username = getenvOrProperty("KEYCLOAK_TEST_USERNAME", "devtest");
-        String password = getenvOrProperty("KEYCLOAK_TEST_PASSWORD", "password123");
+        String password = getenvOrProperty("KEYCLOAK_TEST_PASSWORD", null);
+        if (password == null || password.isBlank()) {
+            throw new IllegalStateException("KEYCLOAK_TEST_PASSWORD must be provided for integration tests");
+        }
         given()
                 .contentType(ContentType.URLENC) // Tương đương "application/x-www-form-urlencoded"
                 .formParam("grant_type", "password")
