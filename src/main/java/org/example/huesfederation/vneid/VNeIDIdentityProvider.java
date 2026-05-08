@@ -7,6 +7,8 @@ import org.keycloak.broker.provider.IdentityBrokerException;
 import org.keycloak.broker.provider.util.SimpleHttp;
 import org.keycloak.models.KeycloakSession;
 import org.keycloak.models.KeyManager;
+import org.keycloak.jose.jwe.JWE;
+import org.keycloak.jose.jwe.JWEException;
 
 import javax.net.ssl.KeyManagerFactory;
 import javax.net.ssl.SSLContext;
@@ -68,11 +70,20 @@ public class VNeIDIdentityProvider extends OIDCIdentityProvider {
             KeyManager.ActiveRsaKey activeKey = session.keys().getActiveRsaKey(session.getContext().getRealm());
             PrivateKey privateKey = activeKey.getPrivateKey();
             
-            logger.warn("JWE Decryption placeholder invoked.");
+            JWE jwe = new JWE();
+            jwe.getKeyStorage().setDecryptionKey(privateKey);
             
-            return jweString; 
+            jwe.verifyAndDecodeJwe(jweString);
+            
+            String decryptedPayload = new String(jwe.getContent());
+            logger.debug("Successfully decrypted VNeID JWE payload");
+            
+            return decryptedPayload;
+        } catch (JWEException e) {
+            logger.error("JWE decryption failed: invalid key or unsupported algorithm", e);
+            throw new IdentityBrokerException("Security handshake with VNeID failed: JWE decryption error", e);
         } catch (Exception e) {
-            logger.error("JWE decryption failed", e);
+            logger.error("Unexpected error during JWE decryption", e);
             throw new IdentityBrokerException("Failed to decrypt VNeID identity payload", e);
         }
     }
