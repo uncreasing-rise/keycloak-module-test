@@ -42,6 +42,13 @@ public class VNeIDAccountLinkingAuthenticator implements Authenticator {
 
         UserModel existingUser = context.getSession().users().getUserByUsername(context.getRealm(), cccd);
 
+        if (existingUser == null) {
+            existingUser = context.getSession().users()
+                    .searchForUserByUserAttributeStream(context.getRealm(), VNeIDIdentityProvider.VNEID_CCCD, cccd)
+                    .findFirst()
+                    .orElse(null);
+        }
+
         if (existingUser != null) {
             if (!existingUser.isEnabled()) {
                 logger.warn("Found matching Hue-S user account, but it is disabled. Linking denied.");
