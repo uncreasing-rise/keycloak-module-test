@@ -16,6 +16,7 @@ import org.keycloak.storage.StorageId;
 import org.keycloak.storage.UserStorageProvider;
 import org.keycloak.storage.user.UserLookupProvider;
 import org.keycloak.storage.user.UserQueryProvider;
+import org.keycloak.storage.user.UserRegistrationProvider;
 import org.keycloak.models.cache.CachedUserModel;
 import org.keycloak.models.cache.OnUserCache;
 
@@ -32,6 +33,7 @@ public class HuesUserStorageProvider implements
         UserStorageProvider, 
         UserLookupProvider, 
         UserQueryProvider, 
+        UserRegistrationProvider,
         OnUserCache {
 
     private static final Logger logger = Logger.getLogger(HuesUserStorageProvider.class);
@@ -138,6 +140,40 @@ public class HuesUserStorageProvider implements
         } catch (PersistenceException e) {
             logger.error("Failed to search users", e);
             throw new IllegalStateException("User search query failed", e);
+        }
+    }
+
+    @Override
+    public UserModel addUser(RealmModel realm, String username) {
+        logger.infof("Adding new user %s to Hues Federation", username);
+        HuesUserEntity entity = new HuesUserEntity();
+        entity.setUsername(username);
+        entity.setEnabled(true);
+        
+        try {
+            em.persist(entity);
+            return toAdapter(realm, entity);
+        } catch (PersistenceException e) {
+            logger.error("Failed to create user in Hues JPA", e);
+            throw new IllegalStateException("User creation failed", e);
+        }
+    }
+
+    @Override
+    public boolean removeUser(RealmModel realm, UserModel user) {
+        String externalId = StorageId.externalId(user.getId());
+        logger.infof("Removing user %s from Hues Federation", externalId);
+        
+        try {
+            HuesUserEntity entity = em.find(HuesUserEntity.class, externalId);
+            if (entity != null) {
+                em.remove(entity);
+                return true;
+            }
+            return false;
+        } catch (PersistenceException e) {
+            logger.error("Failed to remove user from Hues JPA", e);
+            return false;
         }
     }
 
