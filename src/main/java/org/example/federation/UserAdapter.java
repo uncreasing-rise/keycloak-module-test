@@ -95,35 +95,38 @@ public class UserAdapter extends AbstractUserAdapterFederatedStorage {
     @Override
     public String getFirstAttribute(String name) {
         if (name == null) return null;
-        switch (name) {
-            case UserModel.USERNAME:
-                return getUsername();
-            case UserModel.EMAIL:
-                return getEmail();
-            case UserModel.FIRST_NAME:
-                return getFirstName();
-            case UserModel.LAST_NAME:
-                return getLastName();
-            default:
-                return super.getFirstAttribute(name);
-        }
+        return switch (name) {
+            case UserModel.USERNAME -> getUsername();
+            case UserModel.EMAIL -> getEmail();
+            case UserModel.FIRST_NAME -> getFirstName();
+            case UserModel.LAST_NAME -> getLastName();
+            default -> super.getFirstAttribute(name);
+        };
     }
 
     @Override
     public Stream<String> getAttributeStream(String name) {
         String value = getFirstAttribute(name);
-        return value == null ? Stream.empty() : Stream.of(value);
+        return value == null ? super.getAttributeStream(name) : Stream.of(value);
     }
 
     @Override
     public Map<String, List<String>> getAttributes() {
-        return Stream.of(
-                        Map.entry(UserModel.USERNAME, List.of(getUsername())),
-                        Map.entry(UserModel.EMAIL, List.of(getEmail())),
-                        Map.entry(UserModel.FIRST_NAME, List.of(getFirstName())),
-                        Map.entry(UserModel.LAST_NAME, List.of(getLastName()))
-                )
-                .collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue));
+        org.keycloak.common.util.MultivaluedHashMap<String, String> attrs = new org.keycloak.common.util.MultivaluedHashMap<>();
+        attrs.putAll(super.getAttributes());
+
+        putIfNotNull(attrs, UserModel.USERNAME, getUsername());
+        putIfNotNull(attrs, UserModel.EMAIL, getEmail());
+        putIfNotNull(attrs, UserModel.FIRST_NAME, getFirstName());
+        putIfNotNull(attrs, UserModel.LAST_NAME, getLastName());
+
+        return attrs;
+    }
+
+    private void putIfNotNull(org.keycloak.common.util.MultivaluedHashMap<String, String> attrs, String key, String val) {
+        if (val != null && !val.isBlank()) {
+            attrs.putSingle(key, val);
+        }
     }
 
     @Override
