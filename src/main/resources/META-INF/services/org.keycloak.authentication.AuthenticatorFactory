@@ -1,2 +1,3 @@
 org.example.authenticator.SecretAuthenticatorFactory
 org.example.huesfederation.vneid.VNeIDAccountLinkingAuthenticatorFactory
+org.example.huesfederation.qr.QrLoginAuthenticatorFactory

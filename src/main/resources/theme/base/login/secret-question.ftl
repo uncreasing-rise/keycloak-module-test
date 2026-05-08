@@ -10,5 +10,5 @@
             </div>
             <input type="submit" value="Submit" />
         </form>
-    </#if>
-</@layout.registrationLayout>``
+</#if>
+</@layout.registrationLayout>
