@@ -1,6 +1,7 @@
 package org.example.entityfederation;
 
 import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceException;
 import jakarta.persistence.TypedQuery;
 
 import org.jboss.logging.Logger;
@@ -24,6 +25,10 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Stream;
 
+/**
+ * Enhanced User Storage Provider for Entity Federation.
+ * Improved search robustness and error handling.
+ */
 public class CustomUserStorageProvider implements
         UserStorageProvider,
         UserLookupProvider,
@@ -31,16 +36,13 @@ public class CustomUserStorageProvider implements
         CredentialInputValidator,
         UserRegistrationProvider {
 
-    private static final Logger logger =
-            Logger.getLogger(CustomUserStorageProvider.class);
+    private static final Logger logger = Logger.getLogger(CustomUserStorageProvider.class);
 
     private final KeycloakSession session;
     private final ComponentModel model;
     private final EntityManager em;
 
-    public CustomUserStorageProvider(KeycloakSession session,
-                                     ComponentModel model,
-                                     EntityManager em) {
+    public CustomUserStorageProvider(KeycloakSession session, ComponentModel model, EntityManager em) {
         this.session = session;
         this.model   = model;
         this.em      = em;
@@ -52,95 +54,83 @@ public class CustomUserStorageProvider implements
     @Override
     public UserModel getUserById(RealmModel realm, String id) {
         String externalId = StorageId.externalId(id);
-        CustomUserEntity entity = em.find(CustomUserEntity.class, externalId);
-        return entity == null ? null : toAdapter(realm, entity);
+        if (externalId == null) return null;
+        
+        try {
+            CustomUserEntity entity = em.find(CustomUserEntity.class, externalId);
+            return entity == null ? null : toAdapter(realm, entity);
+        } catch (PersistenceException e) {
+            logger.errorf(e, "Failed to find user by id: %s", externalId);
+            return null;
+        }
     }
 
     @Override
     public UserModel getUserByUsername(RealmModel realm, String username) {
-        return em.createNamedQuery("getUserByUsername", CustomUserEntity.class)
-                .setParameter("username", username)
-                .setMaxResults(1)
-                .getResultStream()
-                .findFirst()
-                .map(e -> toAdapter(realm, e))
-                .orElse(null);
+        if (username == null || username.isBlank()) return null;
+        
+        try {
+            return em.createNamedQuery("getUserByUsername", CustomUserEntity.class)
+                    .setParameter("username", username)
+                    .setMaxResults(1)
+                    .getResultStream()
+                    .findFirst()
+                    .map(e -> toAdapter(realm, e))
+                    .orElse(null);
+        } catch (PersistenceException e) {
+            logger.errorf(e, "Failed to find user by username: %s", username);
+            return null;
+        }
     }
 
     @Override
     public UserModel getUserByEmail(RealmModel realm, String email) {
-        return em.createNamedQuery("getUserByEmail", CustomUserEntity.class)
-                .setParameter("email", email)
-                .setMaxResults(1)
-                .getResultStream()
-                .findFirst()
-                .map(e -> toAdapter(realm, e))
-                .orElse(null);
+        if (email == null || email.isBlank()) return null;
+        
+        try {
+            return em.createNamedQuery("getUserByEmail", CustomUserEntity.class)
+                    .setParameter("email", email)
+                    .setMaxResults(1)
+                    .getResultStream()
+                    .findFirst()
+                    .map(e -> toAdapter(realm, e))
+                    .orElse(null);
+        } catch (PersistenceException e) {
+            logger.errorf(e, "Failed to find user by email: %s", email);
+            return null;
+        }
     }
 
     @Override
     public int getUsersCount(RealmModel realm) {
-        return em.createQuery("SELECT COUNT(u) FROM CustomUserEntity u", Long.class)
-                .getSingleResult()
-                .intValue();
+        try {
+            return em.createQuery("SELECT COUNT(u) FROM CustomUserEntity u", Long.class)
+                    .getSingleResult()
+                    .intValue();
+        } catch (PersistenceException e) {
+            logger.error("Failed to count users", e);
+            return 0;
+        }
     }
 
     @Override
-    public Stream<UserModel> searchForUserStream(RealmModel realm,
-                                                 Map<String, String> params,
-                                                 Integer first,
-                                                 Integer max) {
-        if (params == null) params = Map.of();
+    public Stream<UserModel> searchForUserStream(RealmModel realm, Map<String, String> params, Integer first, Integer max) {
+        String search = (params != null) ? params.get(UserModel.SEARCH) : null;
 
-        String search    = params.get(UserModel.SEARCH);
-        String username  = params.get(UserModel.USERNAME);
-        String email     = params.get(UserModel.EMAIL);
-        String firstName = params.get(UserModel.FIRST_NAME);
-        String lastName  = params.get(UserModel.LAST_NAME);
-
-        boolean noFilter = (search == null || search.isBlank() || "*".equals(search.trim()))
-                && (username  == null || username.isBlank())
-                && (email     == null || email.isBlank())
-                && (firstName == null || firstName.isBlank())
-                && (lastName  == null || lastName.isBlank());
-
-        if (noFilter) {
+        if (search == null || search.isBlank() || "*".equals(search.trim())) {
             return getAllUsersStream(realm, first, max);
         }
 
-        if ((firstName != null && !firstName.isBlank())
-                || (lastName != null && !lastName.isBlank())) {
-            logger.warnf("searchForUserStream: firstName/lastName filter not supported — returning all users.");
-            return getAllUsersStream(realm, first, max);
-        }
-
-        String term = (search != null && !search.isBlank() && !"*".equals(search.trim()))
-                ? search.trim()
-                : (username != null && !username.isBlank() ? username : email);
-
-        return searchByTerm(realm, term, first, max);
+        return searchByTerm(realm, search.trim(), first, max);
     }
 
     @Override
-    public Stream<UserModel> getGroupMembersStream(RealmModel realm,
-                                                   GroupModel group,
-                                                   Integer first,
-                                                   Integer max) {
+    public Stream<UserModel> getGroupMembersStream(RealmModel realm, GroupModel group, Integer first, Integer max) {
         return Stream.empty();
     }
 
     @Override
-    public Stream<UserModel> getRoleMembersStream(RealmModel realm,
-                                                  RoleModel role,
-                                                  Integer first,
-                                                  Integer max) {
-        return Stream.empty();
-    }
-
-    @Override
-    public Stream<UserModel> searchForUserByUserAttributeStream(RealmModel realm,
-                                                                String attrName,
-                                                                String attrValue) {
+    public Stream<UserModel> searchForUserByUserAttributeStream(RealmModel realm, String attrName, String attrValue) {
         return Stream.empty();
     }
 
@@ -158,16 +148,15 @@ public class CustomUserStorageProvider implements
     public boolean isValid(RealmModel realm, UserModel user, CredentialInput input) {
         if (!supportsCredentialType(input.getType())) return false;
 
-        CustomUserEntity entity = em.find(CustomUserEntity.class,
-                StorageId.externalId(user.getId()));
+        String externalId = StorageId.externalId(user.getId());
+        CustomUserEntity entity = em.find(CustomUserEntity.class, externalId);
 
-        if (entity == null) return false;
-
-        String storedHash = entity.getPassword();
-        if (storedHash == null || storedHash.isBlank()) return false;
+        if (entity == null || entity.getPassword() == null || entity.getPassword().isBlank()) {
+            return false;
+        }
 
         try {
-            return BCrypt.checkpw(input.getChallengeResponse(), storedHash);
+            return BCrypt.checkpw(input.getChallengeResponse(), entity.getPassword());
         } catch (Exception e) {
             logger.warnf(e, "BCrypt check failed for user '%s'", user.getUsername());
             return false;
@@ -176,52 +165,53 @@ public class CustomUserStorageProvider implements
 
     @Override
     public UserModel addUser(RealmModel realm, String username) {
-        logger.infov("Creating new external user: {0}", username);
-
-        CustomUserEntity entity = new CustomUserEntity();
-        entity.setId(UUID.randomUUID().toString());
-        entity.setUsername(username);
-        em.persist(entity);
-
-        return toAdapter(realm, entity);
+        logger.infov("Adding new external user: {0}", username);
+        try {
+            CustomUserEntity entity = new CustomUserEntity();
+            entity.setId(UUID.randomUUID().toString());
+            entity.setUsername(username);
+            em.persist(entity);
+            return toAdapter(realm, entity);
+        } catch (PersistenceException e) {
+            logger.errorf(e, "Failed to add user: %s", username);
+            return null;
+        }
     }
 
     @Override
     public boolean removeUser(RealmModel realm, UserModel user) {
         String externalId = StorageId.externalId(user.getId());
-        CustomUserEntity entity = em.find(CustomUserEntity.class, externalId);
-
-        if (entity == null) {
-            logger.warnv("Cannot remove user, not found: {0}", externalId);
+        try {
+            CustomUserEntity entity = em.find(CustomUserEntity.class, externalId);
+            if (entity != null) {
+                em.remove(entity);
+                logger.infov("Removed external user: {0}", user.getUsername());
+                return true;
+            }
+            return false;
+        } catch (PersistenceException e) {
+            logger.errorf(e, "Failed to remove user: %s", externalId);
             return false;
         }
-
-        em.remove(entity);
-        logger.infov("Removed external user: {0}", user.getUsername());
-        return true;
     }
 
     private Stream<UserModel> getAllUsersStream(RealmModel realm, Integer first, Integer max) {
         var query = em.createNamedQuery("getAllUsers", CustomUserEntity.class);
-        applyPaging(query, first, max);
+        if (first != null && first >= 0) query.setFirstResult(first);
+        if (max != null && max >= 0) query.setMaxResults(max);
         return query.getResultStream().map(e -> toAdapter(realm, e));
     }
 
-    private Stream<UserModel> searchByTerm(RealmModel realm, String term,
-                                           Integer first, Integer max) {
+    private Stream<UserModel> searchByTerm(RealmModel realm, String term, Integer first, Integer max) {
         TypedQuery<CustomUserEntity> query = em.createQuery(
                 "SELECT u FROM CustomUserEntity u " +
                         "WHERE lower(u.username) LIKE lower(:search) " +
                         "   OR lower(u.email)    LIKE lower(:search)",
                 CustomUserEntity.class);
         query.setParameter("search", "%" + term + "%");
-        applyPaging(query, first, max);
-        return query.getResultStream().map(e -> toAdapter(realm, e));
-    }
-
-    private void applyPaging(TypedQuery<?> query, Integer first, Integer max) {
         if (first != null && first >= 0) query.setFirstResult(first);
-        if (max   != null && max   >= 0) query.setMaxResults(max);
+        if (max != null && max >= 0) query.setMaxResults(max);
+        return query.getResultStream().map(e -> toAdapter(realm, e));
     }
 
     private UserModel toAdapter(RealmModel realm, CustomUserEntity entity) {

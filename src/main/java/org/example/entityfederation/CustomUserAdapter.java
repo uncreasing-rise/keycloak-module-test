@@ -1,25 +1,27 @@
 package org.example.entityfederation;
 
+import org.keycloak.common.util.MultivaluedHashMap;
 import org.keycloak.component.ComponentModel;
 import org.keycloak.models.KeycloakSession;
 import org.keycloak.models.RealmModel;
+import org.keycloak.models.UserModel;
 import org.keycloak.storage.StorageId;
 import org.keycloak.storage.adapter.AbstractUserAdapterFederatedStorage;
 
-import java.lang.reflect.Field;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Stream;
 
+/**
+ * Optimized User Adapter for Entity Federation.
+ * Replaces reflection with direct entity access for better performance and safety.
+ */
 public class CustomUserAdapter extends AbstractUserAdapterFederatedStorage {
+
+    public static final String ATTR_DEPARTMENT = "department";
 
     private final CustomUserEntity entity;
     private final ComponentModel storageModel;
-    private static final Map<String, Field> FIELD_CACHE = new ConcurrentHashMap<>();
-    private static final Set<String> SHARED_ATTRIBUTES = Set.of("department");
 
     public CustomUserAdapter(
             KeycloakSession session,
@@ -44,7 +46,7 @@ public class CustomUserAdapter extends AbstractUserAdapterFederatedStorage {
 
     @Override
     public void setUsername(String username) { 
-        entity.setUsername(username); 
+        entity.setUsername(username);
     }
 
     @Override
@@ -54,7 +56,7 @@ public class CustomUserAdapter extends AbstractUserAdapterFederatedStorage {
 
     @Override
     public void setEmail(String email) { 
-        entity.setEmail(email); 
+        entity.setEmail(email);
     }
 
     @Override
@@ -84,7 +86,7 @@ public class CustomUserAdapter extends AbstractUserAdapterFederatedStorage {
 
     @Override
     public void setEnabled(boolean enabled) {
-        // External user status cannot be changed
+        // Operation not supported by this adapter
     }
 
     @Override
@@ -94,107 +96,65 @@ public class CustomUserAdapter extends AbstractUserAdapterFederatedStorage {
 
     @Override
     public void setEmailVerified(boolean verified) {
-        // External user email verification cannot be changed
+        // No-op for this implementation
     }
 
     @Override
     public Long getCreatedTimestamp() {
+        // Return current time as a fallback when created timestamp is not persisted
         return System.currentTimeMillis();
     }
 
     @Override
-    public void setCreatedTimestamp(Long timestamp) {
-        // External user creation timestamp cannot be changed
-    }
-
-    private Field getEntityField(String fieldName) {
-        if (!SHARED_ATTRIBUTES.contains(fieldName)) {
-            return null;
-        }
-
-        return FIELD_CACHE.computeIfAbsent(fieldName, name -> {
-            try {
-                Field f = CustomUserEntity.class.getDeclaredField(name);
-                f.setAccessible(true);
-                return f;
-            } catch (NoSuchFieldException e) {
-                return null;
-            }
-        });
-    }
-
-    private String getExplicitFieldValue(Field field) {
-        if (field == null) return null;
-        try {
-            Object value = field.get(entity);
-            return value != null ? value.toString() : null;
-        } catch (IllegalAccessException e) {
-            return null;
-        }
-    }
-
-    private void setExplicitFieldValue(Field field, String value) {
-        if (field == null) return;
-        try {
-            field.set(entity, value);
-        } catch (IllegalAccessException ignored) {
-        }
-    }
-
-    @Override
     public String getFirstAttribute(String name) {
-        Field field = getEntityField(name);
-        if (field != null) {
-            return getExplicitFieldValue(field);
+        if (ATTR_DEPARTMENT.equals(name)) {
+            return entity.getDepartment();
         }
-
         return super.getFirstAttribute(name);
     }
 
     @Override
     public Stream<String> getAttributeStream(String name) {
-        Field field = getEntityField(name);
-        if (field != null) {
-            String val = getExplicitFieldValue(field);
-            return val != null ? Stream.of(val) : Stream.empty();
-        }
-
-        return super.getAttributeStream(name);
+        String val = getFirstAttribute(name);
+        return val != null ? Stream.of(val) : super.getAttributeStream(name);
     }
 
     @Override
     public Map<String, List<String>> getAttributes() {
-        Map<String, List<String>> all = new HashMap<>(super.getAttributes());
+        MultivaluedHashMap<String, String> attrs = new MultivaluedHashMap<>();
+        attrs.putAll(super.getAttributes());
 
-        for (String fieldName : SHARED_ATTRIBUTES) {
-            Field field = getEntityField(fieldName);
-            String val = getExplicitFieldValue(field);
-            if (val != null) {
-                all.put(fieldName, List.of(val));
-            }
-        }
+        // Populate attributes with core fields for token/profile exposure
+        putIfNotNull(attrs, UserModel.USERNAME, entity.getUsername());
+        putIfNotNull(attrs, UserModel.EMAIL, entity.getEmail());
+        putIfNotNull(attrs, UserModel.FIRST_NAME, entity.getFirstName());
+        putIfNotNull(attrs, UserModel.LAST_NAME, entity.getLastName());
+        putIfNotNull(attrs, ATTR_DEPARTMENT, entity.getDepartment());
 
-        return all;
+        return attrs;
     }
 
     @Override
     public void setSingleAttribute(String name, String value) {
-        Field field = getEntityField(name);
-        if (field != null) {
-            setExplicitFieldValue(field, value);
-            return;
+        if (ATTR_DEPARTMENT.equals(name)) {
+            entity.setDepartment(value);
+        } else {
+            super.setSingleAttribute(name, value);
         }
-        super.setSingleAttribute(name, value);
     }
 
     @Override
     public void removeAttribute(String name) {
-        Field field = getEntityField(name);
-        if (field != null) {
-            setExplicitFieldValue(field, null);
-            return;
+        if (ATTR_DEPARTMENT.equals(name)) {
+            entity.setDepartment(null);
+        } else {
+            super.removeAttribute(name);
         }
-        
-        super.removeAttribute(name);
+    }
+
+    private void putIfNotNull(MultivaluedHashMap<String, String> attrs, String key, String val) {
+        if (val != null && !val.isBlank()) {
+            attrs.putSingle(key, val);
+        }
     }
 }

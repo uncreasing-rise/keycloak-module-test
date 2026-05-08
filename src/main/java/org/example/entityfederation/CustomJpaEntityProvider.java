@@ -1,7 +1,7 @@
 package org.example.entityfederation;
 
-import org.example.huesfederation.entity.HuesUserAddressEntity;
-import org.example.huesfederation.entity.HuesUserEntity;
+import org.example.huesfederation.jpa.entities.HuesUserAddressEntity;
+import org.example.huesfederation.jpa.entities.HuesUserEntity;
 import org.keycloak.connections.jpa.entityprovider.JpaEntityProvider;
 
 import java.util.List;

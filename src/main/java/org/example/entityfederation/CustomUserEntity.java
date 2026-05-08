@@ -39,7 +39,7 @@ public class CustomUserEntity {
     @Column(name = "department")
     private String department;
 
-    // Getters and Setters
+        // Standard getters and setters
     public String getId() { return id; }
     public void setId(String id) { this.id = id; }
 
