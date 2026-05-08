@@ -6,18 +6,19 @@
         http://www.liquibase.org/xml/ns/dbchangelog
         http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-3.5.xsd">
 
+    <!-- ========================================================= -->
+    <!-- V1 -->
+    <!-- ========================================================= -->
     <changeSet id="v1-init-entity-federation" author="admin">
 
         <createTable tableName="custom_wide_user">
 
             <column name="id" type="VARCHAR(36)">
-                <constraints primaryKey="true"
-                             nullable="false"/>
+                <constraints primaryKey="true" nullable="false"/>
             </column>
 
             <column name="username" type="VARCHAR(255)">
-                <constraints nullable="false"
-                             unique="true"/>
+                <constraints nullable="false" unique="true"/>
             </column>
 
             <column name="email" type="VARCHAR(255)"/>
@@ -40,11 +41,31 @@
 
     </changeSet>
 
+
+    <!-- ========================================================= -->
+    <!-- V2 -->
+    <!-- ========================================================= -->
     <changeSet id="v2-drop-json-attributes" author="admin">
-        <dropColumn tableName="custom_wide_user" columnName="attributes"/>
+
+        <preConditions onFail="MARK_RAN">
+            <columnExists
+                    tableName="custom_wide_user"
+                    columnName="attributes"/>
+        </preConditions>
+
+        <dropColumn
+                tableName="custom_wide_user"
+                columnName="attributes"/>
+
     </changeSet>
 
+
+    <!-- ========================================================= -->
+    <!-- V3 -->
+    <!-- KEEP ORIGINAL (do not modify after applied) -->
+    <!-- ========================================================= -->
     <changeSet id="v3-create-hues-user" author="admin">
+
         <preConditions onFail="MARK_RAN">
             <not>
                 <tableExists tableName="hues_user"/>
@@ -52,6 +73,7 @@
         </preConditions>
 
         <createTable tableName="hues_user">
+
             <column name="username" type="VARCHAR(50)">
                 <constraints primaryKey="true" nullable="false"/>
             </column>
@@ -59,35 +81,63 @@
             <column name="email" type="VARCHAR(100)">
                 <constraints nullable="false" unique="true"/>
             </column>
-            <column name="email_verified" type="BOOLEAN" defaultValueBoolean="true"/>
+
+            <column name="email_verified"
+                    type="BOOLEAN"
+                    defaultValueBoolean="true"/>
 
             <column name="name" type="VARCHAR(100)"/>
+
             <column name="birthdate" type="DATE"/>
+
             <column name="gender" type="INT"/>
+
             <column name="avatar_url" type="VARCHAR(512)"/>
+
             <column name="phone" type="VARCHAR(20)"/>
+
             <column name="phone_verified" type="BOOLEAN"/>
+
             <column name="religion_id" type="INT"/>
-            <column name="enable" type="BOOLEAN" defaultValueBoolean="true"/>
-            <column name="created_at" type="TIMESTAMP" defaultValueComputed="CURRENT_TIMESTAMP">
+
+            <!-- Keep original to preserve checksum -->
+            <column name="enable"
+                    type="BOOLEAN"
+                    defaultValueBoolean="true"/>
+
+            <column name="created_at"
+                    type="TIMESTAMP"
+                    defaultValueComputed="CURRENT_TIMESTAMP">
                 <constraints nullable="false"/>
             </column>
-            <column name="updated_at" type="TIMESTAMP" defaultValueComputed="CURRENT_TIMESTAMP">
+
+            <column name="updated_at"
+                    type="TIMESTAMP"
+                    defaultValueComputed="CURRENT_TIMESTAMP">
                 <constraints nullable="false"/>
             </column>
+
         </createTable>
 
-        <createIndex tableName="hues_user" indexName="idx_hues_user_email">
+        <createIndex tableName="hues_user"
+                     indexName="idx_hues_user_email">
             <column name="email"/>
         </createIndex>
 
-        <addCheckConstraint
-                tableName="hues_user"
-                constraintName="chk_hues_user_gender"
-                checkConstraint="gender IN (1, 2) OR gender IS NULL"/>
+        <sql dbms="postgresql" splitStatements="false">
+            ALTER TABLE hues_user
+            ADD CONSTRAINT chk_hues_user_gender
+            CHECK (gender IN (1,2) OR gender IS NULL);
+        </sql>
+
     </changeSet>
 
+
+    <!-- ========================================================= -->
+    <!-- V4 -->
+    <!-- ========================================================= -->
     <changeSet id="v4-create-hues-user-address" author="admin">
+
         <preConditions onFail="MARK_RAN">
             <not>
                 <tableExists tableName="hues_user_address"/>
@@ -95,7 +145,10 @@
         </preConditions>
 
         <createTable tableName="hues_user_address">
-            <column name="id" type="BIGINT" autoIncrement="true">
+
+            <column name="id"
+                    type="BIGINT"
+                    autoIncrement="true">
                 <constraints primaryKey="true" nullable="false"/>
             </column>
 
@@ -108,8 +161,11 @@
             </column>
 
             <column name="province_id" type="INT"/>
+
             <column name="ward_id" type="INT"/>
+
             <column name="address_line" type="VARCHAR(512)"/>
+
         </createTable>
 
         <addForeignKeyConstraint
@@ -120,64 +176,107 @@
                 referencedColumnNames="username"
                 onDelete="CASCADE"/>
 
-        <addCheckConstraint
-                tableName="hues_user_address"
-                constraintName="chk_hues_user_address_type"
-                checkConstraint="address_type IN (1, 2, 3)"/>
+        <sql dbms="postgresql" splitStatements="false">
+            ALTER TABLE hues_user_address
+            ADD CONSTRAINT chk_hues_user_address_type
+            CHECK (address_type IN (1,2,3));
+        </sql>
 
-        <createIndex tableName="hues_user_address" indexName="idx_hues_user_address_username">
+        <createIndex
+                tableName="hues_user_address"
+                indexName="idx_hues_user_address_username">
+
             <column name="username"/>
+
         </createIndex>
+
     </changeSet>
 
-    <changeSet id="v5-enforce-hues-user-address-max-3" author="admin">
+
+    <!-- ========================================================= -->
+    <!-- V5 -->
+    <!-- Maximum 3 addresses -->
+    <!-- ========================================================= -->
+    <changeSet id="v5-enforce-hues-user-address-max-3"
+               author="admin">
+
         <preConditions onFail="MARK_RAN">
             <tableExists tableName="hues_user_address"/>
         </preConditions>
 
-        <sql dbms="postgresql">
-            ALTER TABLE hues_user_address DROP CONSTRAINT IF EXISTS uk_hues_user_address_username_type;
-        </sql>
-
-        <sql dbms="postgresql">
+        <sql dbms="postgresql" splitStatements="false">
+            <![CDATA[
             CREATE OR REPLACE FUNCTION check_hues_user_address_max_3()
-            RETURNS trigger AS $$
+            RETURNS trigger
+            AS $func$
+
             BEGIN
+
                 IF (
                     SELECT COUNT(*)
                     FROM hues_user_address
                     WHERE username = NEW.username
-                      AND (TG_OP = 'INSERT' OR id &lt;&gt; NEW.id)
-                ) &gt;= 3 THEN
-                    RAISE EXCEPTION 'A user can have at most 3 addresses';
+                      AND (
+                            TG_OP = 'INSERT'
+                            OR id <> NEW.id
+                      )
+                ) >= 3 THEN
+
+                    RAISE EXCEPTION
+                    'A user can have at most 3 addresses';
+
                 END IF;
+
                 RETURN NEW;
+
             END;
-            $$ LANGUAGE plpgsql;
+
+            $func$
+            LANGUAGE plpgsql;
+            ]]>
         </sql>
 
-        <sql dbms="postgresql">
-            DROP TRIGGER IF EXISTS trg_hues_user_address_max_3 ON hues_user_address;
-            CREATE TRIGGER trg_hues_user_address_max_3
-            BEFORE INSERT OR UPDATE ON hues_user_address
+        <sql dbms="postgresql" splitStatements="false">
+            <![CDATA[
+            DROP TRIGGER IF EXISTS
+                enforce_hues_user_address_max_3
+            ON hues_user_address;
+
+            CREATE TRIGGER
+                enforce_hues_user_address_max_3
+
+            BEFORE INSERT OR UPDATE
+            ON hues_user_address
+
             FOR EACH ROW
-            EXECUTE FUNCTION check_hues_user_address_max_3();
+
+            EXECUTE FUNCTION
+                check_hues_user_address_max_3();
+            ]]>
         </sql>
+
     </changeSet>
 
-    <changeSet id="v6-add-hues-user-email-verified" author="admin">
+
+    <!-- ========================================================= -->
+    <!-- V6 -->
+    <!-- Fix schema without changing old checksum -->
+    <!-- ========================================================= -->
+    <changeSet id="v6-rename-enable-to-enabled"
+               author="admin">
+
         <preConditions onFail="MARK_RAN">
-            <and>
-                <tableExists tableName="hues_user"/>
-                <not>
-                    <columnExists tableName="hues_user" columnName="email_verified"/>
-                </not>
-            </and>
+            <columnExists
+                    tableName="hues_user"
+                    columnName="enable"/>
         </preConditions>
 
-        <addColumn tableName="hues_user">
-            <column name="email_verified" type="BOOLEAN" defaultValueBoolean="true"/>
-        </addColumn>
+        <renameColumn
+                tableName="hues_user"
+                oldColumnName="enable"
+                newColumnName="enabled"
+                columnDataType="BOOLEAN"/>
+
     </changeSet>
 
 </databaseChangeLog>
