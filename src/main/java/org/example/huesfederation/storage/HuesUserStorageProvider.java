@@ -1,0 +1,182 @@
+package org.example.huesfederation.storage;
+
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceException;
+import jakarta.persistence.TypedQuery;
+import org.example.huesfederation.jpa.entities.HuesUserEntity;
+import org.example.huesfederation.storage.model.HuesUserAdapter;
+import org.jboss.logging.Logger;
+import org.keycloak.component.ComponentModel;
+import org.keycloak.connections.jpa.JpaConnectionProvider;
+import org.keycloak.models.GroupModel;
+import org.keycloak.models.KeycloakSession;
+import org.keycloak.models.RealmModel;
+import org.keycloak.models.UserModel;
+import org.keycloak.storage.StorageId;
+import org.keycloak.storage.UserStorageProvider;
+import org.keycloak.storage.user.UserLookupProvider;
+import org.keycloak.storage.user.UserQueryProvider;
+import org.keycloak.models.cache.CachedUserModel;
+import org.keycloak.models.cache.OnUserCache;
+
+import java.util.Collections;
+import java.util.List;
+import java.util.Map;
+import java.util.stream.Stream;
+
+/**
+ * High-performance JPA User Storage Provider for Hues Federation.
+ * Optimized for scalability with efficient pagination and load graphs.
+ */
+public class HuesUserStorageProvider implements 
+        UserStorageProvider, 
+        UserLookupProvider, 
+        UserQueryProvider, 
+        OnUserCache {
+
+    private static final Logger logger = Logger.getLogger(HuesUserStorageProvider.class);
+    private static final String HINT_LOAD_GRAPH = "jakarta.persistence.loadgraph";
+
+    private final KeycloakSession session;
+    private final ComponentModel model;
+    private final EntityManager em;
+
+    public HuesUserStorageProvider(KeycloakSession session, ComponentModel model) {
+        this.session = session;
+        this.model = model;
+        this.em = session.getProvider(JpaConnectionProvider.class).getEntityManager();
+    }
+
+    @Override
+    public UserModel getUserByUsername(RealmModel realm, String username) {
+        if (username == null || username.isBlank()) return null;
+
+        logger.debugf("Fetching user by username: %s in realm: %s", username, realm.getName());
+        try {
+            return em.createQuery("SELECT u FROM HuesUserEntity u WHERE u.username = :username", HuesUserEntity.class)
+                    .setParameter("username", username)
+                    .setHint(HINT_LOAD_GRAPH, em.getEntityGraph(HuesUserEntity.GRAPH_USER_WITH_ADDRESSES))
+                    .getResultStream()
+                    .findFirst()
+                    .map(user -> toAdapter(realm, user))
+                    .orElse(null);
+        } catch (PersistenceException e) {
+            logger.errorf(e, "Failed to fetch user by username: %s", username);
+            return null;
+        }
+    }
+
+    @Override
+    public UserModel getUserByEmail(RealmModel realm, String email) {
+        if (email == null || email.isBlank()) return null;
+
+        logger.debugf("Fetching user by email: %s", email);
+        try {
+            return em.createNamedQuery(HuesUserEntity.QUERY_GET_BY_EMAIL, HuesUserEntity.class)
+                    .setParameter("email", email)
+                    .setHint(HINT_LOAD_GRAPH, em.getEntityGraph(HuesUserEntity.GRAPH_USER_WITH_ADDRESSES))
+                    .getResultStream()
+                    .findFirst()
+                    .map(user -> toAdapter(realm, user))
+                    .orElse(null);
+        } catch (PersistenceException e) {
+            logger.errorf(e, "Failed to fetch user by email: %s", email);
+            return null;
+        }
+    }
+
+    @Override
+    public UserModel getUserById(RealmModel realm, String id) {
+        String externalId = StorageId.externalId(id);
+        if (externalId == null) return null;
+        return getUserByUsername(realm, externalId);
+    }
+
+    @Override
+    public int getUsersCount(RealmModel realm) {
+        try {
+            return em.createNamedQuery(HuesUserEntity.QUERY_GET_COUNT, Long.class)
+                    .getSingleResult()
+                    .intValue();
+        } catch (PersistenceException e) {
+            logger.error("Failed to get users count", e);
+            return 0;
+        }
+    }
+
+    @Override
+    public Stream<UserModel> searchForUserStream(RealmModel realm, Map<String, String> params, Integer first, Integer max) {
+        String term = resolveSearchTerm(params);
+        logger.debugf("Searching users with term: %s, first: %d, max: %d", term, first, max);
+
+        try {
+            TypedQuery<String> idQuery;
+            if (term == null) {
+                idQuery = em.createQuery("SELECT u.username FROM HuesUserEntity u ORDER BY u.username", String.class);
+            } else {
+                idQuery = em.createQuery("""
+                    SELECT u.username FROM HuesUserEntity u 
+                    WHERE lower(u.username) LIKE lower(:search) 
+                       OR lower(u.email) LIKE lower(:search) 
+                       OR lower(u.name) LIKE lower(:search) 
+                    ORDER BY u.username
+                    """, String.class)
+                    .setParameter("search", "%" + term + "%");
+            }
+
+            if (first != null && first >= 0) idQuery.setFirstResult(first);
+            if (max != null && max > 0) idQuery.setMaxResults(max);
+
+            List<String> usernames = idQuery.getResultList();
+            if (usernames.isEmpty()) return Stream.empty();
+
+            return em.createQuery("SELECT u FROM HuesUserEntity u WHERE u.username IN :usernames ORDER BY u.username", HuesUserEntity.class)
+                    .setParameter("usernames", usernames)
+                    .setHint(HINT_LOAD_GRAPH, em.getEntityGraph(HuesUserEntity.GRAPH_USER_WITH_ADDRESSES))
+                    .getResultStream()
+                    .map(user -> toAdapter(realm, user));
+        } catch (PersistenceException e) {
+            logger.error("Failed to search users", e);
+            return Stream.empty();
+        }
+    }
+
+    @Override
+    public Stream<UserModel> getGroupMembersStream(RealmModel realm, GroupModel group, Integer first, Integer max) {
+        return Stream.empty();
+    }
+
+    @Override
+    public Stream<UserModel> searchForUserByUserAttributeStream(RealmModel realm, String attrName, String attrValue) {
+        return Stream.empty();
+    }
+
+    @Override
+    public void onCache(RealmModel realm, CachedUserModel user, UserModel delegate) {
+        // Preload attributes to avoid lazy-loading issues when caching the user
+        Map<String, List<String>> attrs = delegate.getAttributes();
+        if (attrs != null) {
+            attrs.forEach(user::setAttribute);
+        }
+    }
+
+    @Override
+    public void close() {
+        // EntityManager lifecycle is handled by Keycloak's JpaConnectionProvider; do not close it here
+    }
+
+    private String resolveSearchTerm(Map<String, String> params) {
+        if (params == null || params.isEmpty()) return null;
+        
+        String term = params.getOrDefault(UserModel.SEARCH, 
+                      params.getOrDefault(UserModel.USERNAME, 
+                      params.get(UserModel.EMAIL)));
+
+        if (term == null || term.isBlank() || "*".equals(term)) return null;
+        return term.trim();
+    }
+
+    private UserModel toAdapter(RealmModel realm, HuesUserEntity user) {
+        return new HuesUserAdapter(session, realm, model, user);
+    }
+}
