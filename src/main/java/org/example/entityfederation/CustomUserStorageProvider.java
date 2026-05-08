@@ -115,13 +115,21 @@ public class CustomUserStorageProvider implements
 
     @Override
     public Stream<UserModel> searchForUserStream(RealmModel realm, Map<String, String> params, Integer first, Integer max) {
-        String search = (params != null) ? params.get(UserModel.SEARCH) : null;
+        String search = resolveSearchTerm(params);
 
         if (search == null || search.isBlank() || "*".equals(search.trim())) {
             return getAllUsersStream(realm, first, max);
         }
 
         return searchByTerm(realm, search.trim(), first, max);
+    }
+
+    private String resolveSearchTerm(Map<String, String> params) {
+        if (params == null || params.isEmpty()) return null;
+        String term = params.get(UserModel.SEARCH);
+        if (term == null) term = params.get(UserModel.USERNAME);
+        if (term == null) term = params.get(UserModel.EMAIL);
+        return term;
     }
 
     @Override

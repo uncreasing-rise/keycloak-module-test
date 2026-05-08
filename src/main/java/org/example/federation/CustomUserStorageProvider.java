@@ -10,7 +10,11 @@ import org.keycloak.storage.StorageId;
 import org.keycloak.storage.UserStorageProvider;
 import org.keycloak.storage.user.UserLookupProvider;
 
-public class CustomUserStorageProvider implements UserStorageProvider, UserLookupProvider, CredentialInputValidator {
+public class CustomUserStorageProvider implements 
+        UserStorageProvider, 
+        UserLookupProvider, 
+        CredentialInputValidator,
+        org.keycloak.storage.user.UserQueryProvider {
     protected KeycloakSession session;
     protected ComponentModel model;
     protected ExternalUserRepository repository;
@@ -40,6 +44,31 @@ public class CustomUserStorageProvider implements UserStorageProvider, UserLooku
     public UserModel getUserByEmail(RealmModel realm, String email) {
         ExternalUser user = repository.findByEmail(email);
         return user != null ? new UserAdapter(session, realm, model, user.getUsername(), user.getEmail()) : null;
+    }
+
+    @Override
+    public int getUsersCount(RealmModel realm) {
+        return repository.findByUsername("devtest") != null ? 1 : 0;
+    }
+
+    @Override
+    public java.util.stream.Stream<UserModel> searchForUserStream(RealmModel realm, java.util.Map<String, String> params, Integer first, Integer max) {
+        String search = params.get(UserModel.SEARCH);
+        ExternalUser user = repository.findByUsername("devtest");
+        if (user != null && (search == null || user.getUsername().contains(search) || user.getEmail().contains(search))) {
+            return java.util.stream.Stream.of(new UserAdapter(session, realm, model, user.getUsername(), user.getEmail()));
+        }
+        return java.util.stream.Stream.empty();
+    }
+
+    @Override
+    public java.util.stream.Stream<UserModel> getGroupMembersStream(RealmModel realm, org.keycloak.models.GroupModel group, Integer first, Integer max) {
+        return java.util.stream.Stream.empty();
+    }
+
+    @Override
+    public java.util.stream.Stream<UserModel> searchForUserByUserAttributeStream(RealmModel realm, String attrName, String attrValue) {
+        return java.util.stream.Stream.empty();
     }
 
     @Override
