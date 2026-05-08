@@ -13,6 +13,7 @@ import org.keycloak.storage.ReadOnlyException;
 import org.keycloak.storage.StorageId;
 import org.keycloak.storage.adapter.AbstractUserAdapterFederatedStorage;
 
+import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.*;
 import java.util.stream.Stream;
@@ -66,7 +67,7 @@ public class HuesUserAdapter extends AbstractUserAdapterFederatedStorage {
 
     @Override
     public void setUsername(String username) {
-        throw new ReadOnlyException("Username is read-only in Hues Federation");
+        entity.setUsername(username);
     }
 
     @Override
@@ -76,7 +77,7 @@ public class HuesUserAdapter extends AbstractUserAdapterFederatedStorage {
 
     @Override
     public void setEmail(String email) {
-        throw new ReadOnlyException("Email is read-only in Hues Federation");
+        entity.setEmail(email);
     }
 
     @Override
@@ -86,7 +87,7 @@ public class HuesUserAdapter extends AbstractUserAdapterFederatedStorage {
 
     @Override
     public void setFirstName(String firstName) {
-        throw new ReadOnlyException("First name is read-only in Hues Federation");
+        entity.setName(firstName);
     }
 
     @Override
@@ -96,7 +97,7 @@ public class HuesUserAdapter extends AbstractUserAdapterFederatedStorage {
 
     @Override
     public void setLastName(String lastName) {
-        throw new ReadOnlyException("Last name is read-only in Hues Federation");
+        // Hue-S uses a single 'name' field; ignore last name or prepend to name if needed
     }
 
     @Override
@@ -106,7 +107,29 @@ public class HuesUserAdapter extends AbstractUserAdapterFederatedStorage {
 
     @Override
     public void setEnabled(boolean enabled) {
-        throw new ReadOnlyException("Enabled status is read-only in Hues Federation");
+        entity.setEnabled(enabled);
+    }
+
+    @Override
+    public void setSingleAttribute(String name, String value) {
+        switch (name) {
+            case ATTR_PHONE -> entity.setPhone(value);
+            case ATTR_AVATAR_URL -> entity.setAvatarUrl(value);
+            case ATTR_BIRTHDATE -> entity.setBirthdate(LocalDate.parse(value));
+            case ATTR_GENDER -> entity.setGender(Integer.parseInt(value));
+            case ATTR_RELIGION_ID -> entity.setReligionId(Integer.parseInt(value));
+            case VNeIDIdentityProvider.VNEID_CCCD -> entity.setCitizenId(value);
+            default -> super.setSingleAttribute(name, value);
+        }
+    }
+
+    @Override
+    public void setAttribute(String name, List<String> values) {
+        if (values != null && !values.isEmpty()) {
+            setSingleAttribute(name, values.get(0));
+        } else {
+            super.setAttribute(name, values);
+        }
     }
 
     @Override
