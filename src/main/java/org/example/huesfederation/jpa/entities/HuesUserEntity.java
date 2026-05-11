@@ -15,6 +15,7 @@ import java.util.List;
                 @Index(name = "idx_hues_user_email", columnList = "email"),
                 @Index(name = "idx_hues_user_name", columnList = "name"),
                 @Index(name = "idx_hues_user_phone", columnList = "phone"),
+                @Index(name = "idx_hues_user_citizen_id", columnList = "citizen_id"),
                 @Index(name = "idx_hues_user_enabled", columnList = "enabled")
         }
 )
@@ -75,6 +76,9 @@ public class HuesUserEntity {
 
     @Column(name = "phone_verified")
     private Boolean phoneVerified;
+
+    @Column(name = "password", length = 255)
+    private String passwordHash;
 
     @Column(name = "religion_id")
     private Integer religionId;
@@ -170,6 +174,14 @@ public class HuesUserEntity {
 
     public void setPhoneVerified(Boolean phoneVerified) {
         this.phoneVerified = phoneVerified;
+    }
+
+    public String getPasswordHash() {
+        return passwordHash;
+    }
+
+    public void setPasswordHash(String passwordHash) {
+        this.passwordHash = passwordHash;
     }
 
     public Integer getReligionId() {
