@@ -8,10 +8,13 @@ import org.example.huesfederation.storage.model.HuesUserAdapter;
 import org.jboss.logging.Logger;
 import org.keycloak.component.ComponentModel;
 import org.keycloak.connections.jpa.JpaConnectionProvider;
+import org.keycloak.credential.CredentialInput;
+import org.keycloak.credential.CredentialInputValidator;
 import org.keycloak.models.GroupModel;
 import org.keycloak.models.KeycloakSession;
 import org.keycloak.models.RealmModel;
 import org.keycloak.models.UserModel;
+import org.keycloak.models.credential.PasswordCredentialModel;
 import org.keycloak.storage.StorageId;
 import org.keycloak.storage.UserStorageProvider;
 import org.keycloak.storage.user.UserLookupProvider;
@@ -34,6 +37,7 @@ public class HuesUserStorageProvider implements
         UserLookupProvider, 
         UserQueryProvider, 
         UserRegistrationProvider,
+        CredentialInputValidator,
         OnUserCache {
 
     private static final Logger logger = Logger.getLogger(HuesUserStorageProvider.class);
@@ -178,6 +182,35 @@ public class HuesUserStorageProvider implements
     }
 
     @Override
+    public boolean supportsCredentialType(String credentialType) {
+        return PasswordCredentialModel.TYPE.equals(credentialType);
+    }
+
+    @Override
+    public boolean isConfiguredFor(RealmModel realm, UserModel user, String credentialType) {
+        if (!supportsCredentialType(credentialType)) {
+            return false;
+        }
+
+        HuesUserEntity entity = findEntityByUser(user);
+        return entity != null && entity.getPasswordHash() != null && !entity.getPasswordHash().isBlank();
+    }
+
+    @Override
+    public boolean isValid(RealmModel realm, UserModel user, CredentialInput input) {
+        if (input == null || !supportsCredentialType(input.getType())) {
+            return false;
+        }
+
+        HuesUserEntity entity = findEntityByUser(user);
+        if (entity == null || !entity.isEnabled()) {
+            return false;
+        }
+
+        return HuesPasswordVerifier.verify(input.getChallengeResponse(), entity.getPasswordHash());
+    }
+
+    @Override
     public Stream<UserModel> getGroupMembersStream(RealmModel realm, GroupModel group, Integer first, Integer max) {
         return Stream.empty();
     }
@@ -227,5 +260,27 @@ public class HuesUserStorageProvider implements
 
     private UserModel toAdapter(RealmModel realm, HuesUserEntity user) {
         return new HuesUserAdapter(session, realm, model, user);
+    }
+
+    private HuesUserEntity findEntityByUser(UserModel user) {
+        if (user == null) {
+            return null;
+        }
+
+        String externalId = StorageId.externalId(user.getId());
+        if (externalId == null || externalId.isBlank()) {
+            externalId = user.getUsername();
+        }
+
+        if (externalId == null || externalId.isBlank()) {
+            return null;
+        }
+
+        try {
+            return em.find(HuesUserEntity.class, externalId);
+        } catch (PersistenceException e) {
+            logger.error("Failed to fetch Hues user credential data", e);
+            return null;
+        }
     }
 }
