@@ -25,7 +25,7 @@ public class QrLoginAuthenticatorFactory implements AuthenticatorFactory {
 
     @Override
     public String getDisplayType() {
-        return "Hue-S QR Code Login";
+        return "Hue-S Form or QR Login";
     }
 
     @Override
@@ -54,7 +54,7 @@ public class QrLoginAuthenticatorFactory implements AuthenticatorFactory {
 
     @Override
     public String getHelpText() {
-        return "Displays a QR Code for Hue-S Mobile App to scan and authorize the login session.";
+        return "Displays CCCD-or-phone with password login and Hue-S mobile QR login on the same page.";
     }
 
     @Override
