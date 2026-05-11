@@ -353,4 +353,73 @@
         </addColumn>
     </changeSet>
 
+    <!-- ========================================================= -->
+    <!-- V12 -->
+    <!-- Add Hues browser-login password hash -->
+    <!-- ========================================================= -->
+    <changeSet id="v12-hues-user-add-password"
+               author="admin">
+        <preConditions onFail="MARK_RAN">
+            <tableExists tableName="hues_user"/>
+            <not>
+                <columnExists tableName="hues_user" columnName="password"/>
+            </not>
+        </preConditions>
+        <addColumn tableName="hues_user">
+            <column name="password"
+                    type="VARCHAR(255)"
+                    defaultValue="pbkdf2_sha256$120000$aHVlcy1kZW1vLXNhbHQtdjE=$btuOmvEnreh/OQGfQCaSEkWe6E3yyoL7m7HcRRT/5pw="/>
+        </addColumn>
+    </changeSet>
+
+    <changeSet id="v13-hues-user-add-citizen-id"
+               author="admin">
+        <preConditions onFail="MARK_RAN">
+            <tableExists tableName="hues_user"/>
+            <not>
+                <columnExists tableName="hues_user" columnName="citizen_id"/>
+            </not>
+        </preConditions>
+        <addColumn tableName="hues_user">
+            <column name="citizen_id" type="VARCHAR(20)"/>
+        </addColumn>
+        <addUniqueConstraint tableName="hues_user"
+                             columnNames="citizen_id"
+                             constraintName="uk_hues_user_citizen_id"/>
+    </changeSet>
+
+    <changeSet id="v14-hues-user-backfill-demo-password"
+               author="admin">
+        <preConditions onFail="MARK_RAN">
+            <tableExists tableName="hues_user"/>
+            <columnExists tableName="hues_user" columnName="password"/>
+        </preConditions>
+        <sql>
+            UPDATE hues_user
+            SET password = 'pbkdf2_sha256$120000$aHVlcy1kZW1vLXNhbHQtdjE=$btuOmvEnreh/OQGfQCaSEkWe6E3yyoL7m7HcRRT/5pw='
+            WHERE password IS NULL OR password = ''
+        </sql>
+    </changeSet>
+
+    <changeSet id="v15-hues-user-seed-login-demo-users"
+               author="admin">
+        <preConditions onFail="MARK_RAN">
+            <tableExists tableName="hues_user"/>
+            <columnExists tableName="hues_user" columnName="password"/>
+            <columnExists tableName="hues_user" columnName="citizen_id"/>
+            <columnExists tableName="hues_user" columnName="phone"/>
+        </preConditions>
+        <sql dbms="postgresql">
+            INSERT INTO hues_user
+                (username, email, email_verified, name, birthdate, gender, avatar_url, phone, phone_verified, password, religion_id, citizen_id, enabled, created_at, updated_at)
+            VALUES
+                ('an_nguyen',  'an.nguyen@gmail.com',  true, 'Nguyen Van An',   DATE '1990-03-15', 1, 'https://avatar.example.com/an_nguyen.jpg',  '0901111111', true,  'pbkdf2_sha256$120000$aHVlcy1kZW1vLXNhbHQtdjE=$btuOmvEnreh/OQGfQCaSEkWe6E3yyoL7m7HcRRT/5pw=', 1, '001090000001', true, NOW(), NOW()),
+                ('binh_tran',  'binh.tran@gmail.com',  true, 'Tran Thi Binh',   DATE '1995-07-22', 2, 'https://avatar.example.com/binh_tran.jpg',  '0902222222', true,  'pbkdf2_sha256$120000$aHVlcy1kZW1vLXNhbHQtdjE=$btuOmvEnreh/OQGfQCaSEkWe6E3yyoL7m7HcRRT/5pw=', 2, '001095000002', true, NOW(), NOW()),
+                ('cuong_le',   'cuong.le@gmail.com',   true, 'Le Van Cuong',    DATE '1988-11-30', 1, 'https://avatar.example.com/cuong_le.jpg',   '0903333333', true,  'pbkdf2_sha256$120000$aHVlcy1kZW1vLXNhbHQtdjE=$btuOmvEnreh/OQGfQCaSEkWe6E3yyoL7m7HcRRT/5pw=', 1, '001088000003', true, NOW(), NOW()),
+                ('dung_pham',  'dung.pham@gmail.com',  true, 'Pham Thi Dung',   DATE '1998-05-10', 2, 'https://avatar.example.com/dung_pham.jpg',  '0904444444', false, 'pbkdf2_sha256$120000$aHVlcy1kZW1vLXNhbHQtdjE=$btuOmvEnreh/OQGfQCaSEkWe6E3yyoL7m7HcRRT/5pw=', 3, '001098000004', true, NOW(), NOW()),
+                ('em_hoang',   'em.hoang@gmail.com',   true, 'Hoang Van Em',    DATE '1993-09-18', 1, 'https://avatar.example.com/em_hoang.jpg',   '0905555555', true,  'pbkdf2_sha256$120000$aHVlcy1kZW1vLXNhbHQtdjE=$btuOmvEnreh/OQGfQCaSEkWe6E3yyoL7m7HcRRT/5pw=', 2, '001093000005', true, NOW(), NOW())
+            ON CONFLICT (username) DO NOTHING;
+        </sql>
+    </changeSet>
+
 </databaseChangeLog>

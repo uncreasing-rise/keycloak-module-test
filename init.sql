@@ -12,6 +12,7 @@ CREATE TABLE IF NOT EXISTS hues_user (
     avatar_url TEXT,
     phone VARCHAR(20),
     phone_verified BOOLEAN DEFAULT FALSE,
+    password VARCHAR(255) DEFAULT 'pbkdf2_sha256$120000$aHVlcy1kZW1vLXNhbHQtdjE=$btuOmvEnreh/OQGfQCaSEkWe6E3yyoL7m7HcRRT/5pw=',
     religion_id INT,
     citizen_id VARCHAR(20) UNIQUE,
     enabled BOOLEAN DEFAULT TRUE,
@@ -32,6 +33,14 @@ CREATE TABLE IF NOT EXISTS custom_wide_user (
     created_at TIMESTAMP DEFAULT NOW(),
     updated_at TIMESTAMP DEFAULT NOW()
 );
+
+ALTER TABLE hues_user
+ADD COLUMN IF NOT EXISTS password VARCHAR(255)
+DEFAULT 'pbkdf2_sha256$120000$aHVlcy1kZW1vLXNhbHQtdjE=$btuOmvEnreh/OQGfQCaSEkWe6E3yyoL7m7HcRRT/5pw=';
+
+UPDATE hues_user
+SET password = 'pbkdf2_sha256$120000$aHVlcy1kZW1vLXNhbHQtdjE=$btuOmvEnreh/OQGfQCaSEkWe6E3yyoL7m7HcRRT/5pw='
+WHERE password IS NULL OR password = '';
 
 CREATE TABLE IF NOT EXISTS hues_user_address (
     id SERIAL PRIMARY KEY,
