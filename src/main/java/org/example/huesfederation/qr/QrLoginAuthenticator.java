@@ -16,6 +16,7 @@ import org.keycloak.connections.jpa.JpaConnectionProvider;
 import org.keycloak.forms.login.LoginFormsProvider;
 import org.keycloak.models.KeycloakSession;
 import org.keycloak.models.RealmModel;
+import org.keycloak.models.UserCredentialModel;
 import org.keycloak.models.UserModel;
 import org.keycloak.sessions.AuthenticationSessionModel;
 
@@ -73,6 +74,9 @@ public class QrLoginAuthenticator implements Authenticator {
 
         IdentifierLookup lookup = resolveIdentifier(identifier);
         if (lookup == null) {
+            if (tryLocalUsernameLogin(context, authSession, identifier, password)) {
+                return;
+            }
             failFormChallenge(context, authSession, "identifierInvalid", identifier);
             return;
         }
@@ -97,6 +101,28 @@ public class QrLoginAuthenticator implements Authenticator {
         clearQRNotes(authSession);
         context.setUser(user);
         context.success();
+    }
+
+    private boolean tryLocalUsernameLogin(AuthenticationFlowContext context,
+                                          AuthenticationSessionModel authSession,
+                                          String username,
+                                          String password) {
+        UserModel localUser = context.getSession().users().getUserByUsername(context.getRealm(), username);
+        if (localUser == null || !localUser.isEnabled()) {
+            return false;
+        }
+
+        boolean valid = localUser.credentialManager().isValid(UserCredentialModel.password(password));
+
+        if (!valid) {
+            return false;
+        }
+
+        logger.infof("Form login successful for local user %s", localUser.getUsername());
+        clearQRNotes(authSession);
+        context.setUser(localUser);
+        context.success();
+        return true;
     }
 
     private void handleQrPoll(AuthenticationFlowContext context,
