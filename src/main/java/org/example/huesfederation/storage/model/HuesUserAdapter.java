@@ -165,8 +165,12 @@ public class HuesUserAdapter extends AbstractUserAdapterFederatedStorage {
         if (entity.getGender() != null) putIfNotNull(attrs, ATTR_GENDER, entity.getGender().toString());
         if (entity.getReligionId() != null) putIfNotNull(attrs, ATTR_RELIGION_ID, entity.getReligionId().toString());
         if (entity.getCitizenId() != null) putIfNotNull(attrs, VNeIDIdentityProvider.VNEID_CCCD, entity.getCitizenId());
-        if (entity.getCreatedAt() != null) putIfNotNull(attrs, ATTR_CREATED_AT, entity.getCreatedAt().toString());
-        if (entity.getUpdatedAt() != null) putIfNotNull(attrs, ATTR_UPDATED_AT, entity.getUpdatedAt().toString());
+        if (entity.getCreatedAt() != null) {
+            putIfNotNull(attrs, ATTR_CREATED_AT, String.valueOf(toEpochMillis(entity.getCreatedAt())));
+        }
+        if (entity.getUpdatedAt() != null) {
+            putIfNotNull(attrs, ATTR_UPDATED_AT, String.valueOf(toEpochMillis(entity.getUpdatedAt())));
+        }
 
         // Include address attributes when present
         if (entity.getAddresses() != null) {
@@ -192,6 +196,8 @@ public class HuesUserAdapter extends AbstractUserAdapterFederatedStorage {
             case ATTR_GENDER -> Objects.toString(entity.getGender(), null);
             case ATTR_RELIGION_ID -> Objects.toString(entity.getReligionId(), null);
             case VNeIDIdentityProvider.VNEID_CCCD -> entity.getCitizenId();
+            case ATTR_CREATED_AT -> entity.getCreatedAt() == null ? null : String.valueOf(toEpochMillis(entity.getCreatedAt()));
+            case ATTR_UPDATED_AT -> entity.getUpdatedAt() == null ? null : String.valueOf(toEpochMillis(entity.getUpdatedAt()));
             case ATTR_HOME_ADDRESS -> getAddressString(1);
             case ATTR_TEMPORARY_ADDRESS -> getAddressString(2);
             case ATTR_HOMETOWN_ADDRESS -> getAddressString(3);
@@ -255,5 +261,9 @@ public class HuesUserAdapter extends AbstractUserAdapterFederatedStorage {
         if (val != null && !val.isBlank()) {
             attrs.putSingle(key, val);
         }
+    }
+
+    private long toEpochMillis(java.time.LocalDateTime value) {
+        return value.atZone(SYSTEM_ZONE).toInstant().toEpochMilli();
     }
 }
