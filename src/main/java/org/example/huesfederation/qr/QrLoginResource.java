@@ -12,7 +12,9 @@ import org.keycloak.services.managers.AuthenticationManager;
 import org.keycloak.sessions.AuthenticationSessionModel;
 import org.keycloak.sessions.RootAuthenticationSessionModel;
 
+import java.time.Instant;
 import java.util.Map;
+import java.util.UUID;
 
 public class QrLoginResource {
 
@@ -27,25 +29,56 @@ public class QrLoginResource {
     @GET
     @Path("status")
     @Produces(MediaType.APPLICATION_JSON)
-    public Response checkStatus(@QueryParam("rootSessionId") String rootSessionId, @QueryParam("tabId") String tabId) {
-        if (rootSessionId == null || tabId == null) {
+    public Response checkStatus(@QueryParam("rootSessionId") String rootSessionId,
+                                @QueryParam("tabId") String tabId,
+                                @QueryParam("clientId") String clientId) {
+        if (rootSessionId == null || tabId == null || clientId == null) {
             return Response.status(Response.Status.BAD_REQUEST).build();
         }
 
-        RootAuthenticationSessionModel rootAuthSession = session.authenticationSessions().getRootAuthenticationSession(session.getContext().getRealm(), rootSessionId);
-        if (rootAuthSession == null) {
+        AuthenticationSessionModel authSession = resolveAuthSession(rootSessionId, tabId, clientId);
+        if (authSession == null) {
             return Response.status(Response.Status.NOT_FOUND).build();
         }
 
-        AuthenticationSessionModel authSession = rootAuthSession.getAuthenticationSession(session.getContext().getClient(), tabId);
-        if (authSession == null) {
-            return Response.status(Response.Status.NOT_FOUND).build();
+        if (QrLoginAuthenticator.isQRExpired(authSession)) {
+            return Response.status(Response.Status.GONE)
+                    .entity(Map.of("status", "expired"))
+                    .build();
         }
 
         String authenticated = authSession.getAuthNote(QrLoginAuthenticator.AUTH_NOTE_QR_AUTHENTICATED);
         boolean isDone = "true".equals(authenticated);
 
-        return Response.ok(Map.of("authenticated", isDone)).build();
+        return Response.ok(Map.of("authenticated", isDone, "status", "pending")).build();
+    }
+
+    @POST
+    @Path("refresh")
+    @Produces(MediaType.APPLICATION_JSON)
+    public Response refreshQr(@QueryParam("rootSessionId") String rootSessionId,
+                              @QueryParam("tabId") String tabId,
+                              @QueryParam("clientId") String clientId) {
+        if (rootSessionId == null || tabId == null || clientId == null) {
+            return Response.status(Response.Status.BAD_REQUEST).build();
+        }
+
+        AuthenticationSessionModel authSession = resolveAuthSession(rootSessionId, tabId, clientId);
+        if (authSession == null) {
+            return Response.status(Response.Status.NOT_FOUND).build();
+        }
+
+        String secret = UUID.randomUUID().toString();
+        authSession.setAuthNote(QrLoginAuthenticator.AUTH_NOTE_QR_SECRET, secret);
+        authSession.removeAuthNote(QrLoginAuthenticator.AUTH_NOTE_QR_AUTHENTICATED);
+        authSession.removeAuthNote(QrLoginAuthenticator.AUTH_NOTE_QR_USER_ID);
+        authSession.setAuthNote(QrLoginAuthenticator.AUTH_NOTE_QR_CREATED_AT, String.valueOf(Instant.now().getEpochSecond()));
+
+        return Response.ok(Map.of(
+                "status", "refreshed",
+                "secret", secret,
+                "maxAgeSeconds", QrLoginAuthenticator.QR_MAX_AGE_SECONDS
+        )).build();
     }
 
     @POST
@@ -53,6 +86,11 @@ public class QrLoginResource {
     @Consumes(MediaType.APPLICATION_JSON)
     @Produces(MediaType.APPLICATION_JSON)
     public Response confirmQR(Map<String, String> data) {
+        if (data == null) {
+            logger.warn("QR confirm called with empty request body");
+            return error(Response.Status.BAD_REQUEST, "missing_body",
+                    "Request body must be a JSON object");
+        }
 
         // 1. Authenticate the caller (the Mobile App) via Bearer token
         AuthenticationManager.AuthResult auth = new AppAuthManager.BearerTokenAuthenticator(session)
@@ -141,5 +179,20 @@ public class QrLoginResource {
         return Response.status(status)
                 .entity(Map.of("error", code, "message", message))
                 .build();
+    }
+
+    private AuthenticationSessionModel resolveAuthSession(String rootSessionId, String tabId, String clientId) {
+        RootAuthenticationSessionModel rootAuthSession = session.authenticationSessions()
+                .getRootAuthenticationSession(session.getContext().getRealm(), rootSessionId);
+        if (rootAuthSession == null) {
+            return null;
+        }
+
+        ClientModel client = session.getContext().getRealm().getClientByClientId(clientId);
+        if (client == null) {
+            return null;
+        }
+
+        return rootAuthSession.getAuthenticationSession(client, tabId);
     }
 }
