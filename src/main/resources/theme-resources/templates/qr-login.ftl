@@ -1,4 +1,4 @@
-<#import "template.ftl" as layout>
+﻿<#import "template.ftl" as layout>
 <@layout.registrationLayout displayInfo=false displayMessage=false; section>
     <#if section = "header">
     <#elseif section = "form">
@@ -28,7 +28,7 @@
                 background: #2d3a4a;
             }
 
-            /* ── Reset PatternFly wrappers ── */
+            /* â”€â”€ Reset PatternFly wrappers â”€â”€ */
             .pf-v5-c-login,
             .pf-v5-c-login__container,
             .pf-v5-c-login__main,
@@ -39,7 +39,7 @@
                 display: block !important;
             }
 
-            /* ── Page shell ── */
+            /* â”€â”€ Page shell â”€â”€ */
             .hs-shell {
                 min-height: 100dvh;
                 display: flex;
@@ -50,7 +50,7 @@
                 box-sizing: border-box;
             }
 
-            /* ── Site title ── */
+            /* â”€â”€ Site title â”€â”€ */
             .hs-site-title {
                 font-size: 26px;
                 font-weight: 800;
@@ -60,7 +60,7 @@
                 text-align: center;
             }
 
-            /* ── Card ── */
+            /* â”€â”€ Card â”€â”€ */
             .hs-card {
                 width: min(780px, 100%);
                 background: var(--c-card);
@@ -70,7 +70,7 @@
                 position: relative;
             }
 
-            /* ── Back link ── */
+            /* â”€â”€ Back link â”€â”€ */
             .hs-back {
                 display: inline-flex;
                 align-items: center;
@@ -88,20 +88,20 @@
                 color: var(--c-accent);
             }
 
-            /* ── Card body: form | divider | qr ── */
+            /* â”€â”€ Card body: form | divider | qr â”€â”€ */
             .hs-body {
                 display: grid;
                 grid-template-columns: 1fr 1px 1fr;
                 min-height: 360px;
             }
 
-            /* ── Divider ── */
+            /* â”€â”€ Divider â”€â”€ */
             .hs-divider {
                 background: var(--c-border);
                 width: 1px;
             }
 
-            /* ── Form side ── */
+            /* â”€â”€ Form side â”€â”€ */
             .hs-form-side {
                 padding: 28px 32px 32px;
                 display: flex;
@@ -237,7 +237,7 @@
                 text-decoration: underline;
             }
 
-            /* ── QR side ── */
+            /* â”€â”€ QR side â”€â”€ */
             .hs-qr-side {
                 padding: 28px 32px 32px;
                 display: flex;
@@ -307,7 +307,7 @@
                 padding: 0 12px;
                 cursor: pointer;
             }
-            /* ── Footer ── */
+            /* â”€â”€ Footer â”€â”€ */
             .hs-footer {
                 text-align: center;
                 margin-top: 12px;
@@ -325,7 +325,7 @@
                 text-decoration: underline;
             }
 
-            /* ── Mobile ── */
+            /* â”€â”€ Mobile â”€â”€ */
             @media (max-width: 560px) {
                 .hs-body {
                     grid-template-columns: 1fr;
@@ -345,7 +345,7 @@
             <p class="hs-site-title">HUE-S SSO</p>
 
             <div class="hs-card">
-                <a class="hs-back" href="#">&#8249; Quay lại</a>
+                <a class="hs-back" href="#">&#8249; Quay l&#7841;i</a>
 
                 <#if message?has_content>
                     <div style="padding: 0 32px; margin-top: 16px;">
@@ -356,39 +356,39 @@
                 <div class="hs-body">
                     <!-- Form side -->
                     <section class="hs-form-side">
-                        <h2 class="hs-form-title">Đăng nhập</h2>
+                        <h2 class="hs-form-title">&#272;&#259;ng nh&#7853;p</h2>
 
                         <form id="kc-form-login" action="${url.loginAction}" method="post">
                             <input type="hidden" name="login_method" value="form"/>
 
                             <div class="hs-field">
-                                <label for="identifier">Tài khoản</label>
+                                <label for="identifier">T&#224;i kho&#7843;n</label>
                                 <input id="identifier" name="identifier" type="text"
-                                       placeholder="Số điện thoại, CMND hoặc CCCD"
+                                       placeholder="S&#7889; &#273;i&#7879;n tho&#7841;i, CMND ho&#7863;c CCCD"
                                        autocomplete="username"
                                        value="${submittedIdentifier!''}" autofocus/>
                             </div>
 
                             <div class="hs-field">
-                                <label for="password">Mật khẩu</label>
+                                <label for="password">M&#7853;t kh&#7849;u</label>
                                 <div class="hs-field-pw">
                                     <input id="password" name="password" type="password"
                                            autocomplete="current-password"/>
                                     <button type="button" class="hs-pw-toggle"
-                                            onclick="var i=document.getElementById('password');i.type=i.type==='password'?'text':'password';this.textContent=i.type==='password'?'👁':'🙈'">
-                                        👁
+                                            onclick="var i=document.getElementById('password');i.type=i.type==='password'?'text':'password';this.textContent=i.type==='password'?'Show':'Hide'">
+                                        Show
                                     </button>
                                 </div>
                             </div>
 
                             <label class="hs-remember">
-                                <input type="checkbox" name="rememberMe"/> Duy trì đăng nhập
+                                <input type="checkbox" name="rememberMe"/> Duy tr&#236; &#273;&#259;ng nh&#7853;p
                             </label>
 
-                            <button class="hs-submit" type="submit">ĐĂNG NHẬP</button>
+                            <button class="hs-submit" type="submit">&#272;&#258;NG NH&#7852;P</button>
                         </form>
 
-                        <p class="hs-forgot"><a href="${url.loginResetCredentialsUrl!'#'}">Quên mật khẩu?</a></p>
+                        <p class="hs-forgot"><a href="${url.loginResetCredentialsUrl!'#'}">Qu&#234;n m&#7853;t kh&#7849;u?</a></p>
                     </section>
 
                     <div class="hs-divider"></div>
@@ -396,10 +396,10 @@
                     <!-- QR side -->
                     <section class="hs-qr-side">
                         <div id="qr-code-container" aria-live="polite"></div>
-                        <p class="hs-qr-label">Đăng nhập bằng QR Code</p>
-                        <p class="hs-qr-sub">Sử dụng ứng dụng Hue-S để quét mã QR</p>
+                        <p class="hs-qr-label">&#272;&#259;ng nh&#7853;p b&#7857;ng QR Code</p>
+                        <p class="hs-qr-sub">S&#7917; d&#7909;ng &#7913;ng d&#7909;ng Hue-S &#273;&#7875; qu&#233;t m&#227; QR</p>
                         <p id="qr-status"></p>
-                        <button id="qr-refresh-btn" class="hs-qr-refresh" type="button" hidden>L�m m?i QR</button>
+                        <button id="qr-refresh-btn" class="hs-qr-refresh" type="button" hidden>L&#224;m m&#7899;i QR</button>
 
                         <form id="kc-qr-login-form" action="${url.loginAction}" method="post" hidden>
                             <input type="hidden" name="qr_check" value="1"/>
@@ -410,8 +410,8 @@
             </div>
 
             <div class="hs-footer">
-                <div>Bạn chưa có tài khoản? <a href="${url.registrationUrl!'#'}">Đăng ký</a></div>
-                <div>Tổng đài hỗ trợ: <a href="tel:19001075">1900 1075</a></div>
+                <div>B&#7841;n ch&#432;a c&#243; t&#224;i kho&#7843;n? <a href="${url.registrationUrl!'#'}">&#272;&#259;ng k&#253;</a></div>
+                <div>T&#7893;ng &#273;&#224;i h&#7895; tr&#7907;: <a href="tel:19001075">1900 1075</a></div>
             </div>
         </div>
 
@@ -552,6 +552,7 @@
         </script>
     </#if>
 </@layout.registrationLayout>
+
 
 
 
