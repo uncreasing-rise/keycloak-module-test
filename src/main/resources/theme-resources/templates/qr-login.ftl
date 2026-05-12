@@ -410,12 +410,14 @@
                 var status = document.getElementById("qr-status");
                 var refreshBtn = document.getElementById("qr-refresh-btn");
                 var qrForm = document.getElementById("kc-qr-login-form");
+                var qrSecretInput = qrForm ? qrForm.querySelector("input[name='qr_secret']") : null;
                 var qrData = JSON.stringify({
                     rootSessionId: "${rootSessionId?js_string}",
                     tabId: "${tabId?js_string}",
                     clientId: "${clientId?js_string}",
                     secret: "${qrSecret?js_string}"
                 });
+                var poller = null;
 
                 if (typeof QRCode === "undefined") {
                     status.textContent = "QR unavailable. Please refresh.";
@@ -423,60 +425,123 @@
                     return;
                 }
 
-                new QRCode(qrContainer, {
-                    text: qrData,
-                    width: 160,
-                    height: 160,
-                    colorDark: "#000000",
-                    colorLight: "#ffffff",
-                    correctLevel: QRCode.CorrectLevel.H
-                });
+                var realmPathMatch = window.location.pathname.match(/^\/realms\/[^\/]+/);
+                var realmBasePath = realmPathMatch ? realmPathMatch[0] : "/realms/${realm.name?js_string}";
 
-                var statusUrl = "../qr-login/status?rootSessionId="
+                var statusUrl = realmBasePath + "/qr-login/status?rootSessionId="
                     + encodeURIComponent("${rootSessionId?js_string}")
                     + "&tabId="
-                    + encodeURIComponent("${tabId?js_string}");
+                    + encodeURIComponent("${tabId?js_string}")
+                    + "&clientId="
+                    + encodeURIComponent("${clientId?js_string}");
+                var refreshUrl = realmBasePath + "/qr-login/refresh?rootSessionId="
+                    + encodeURIComponent("${rootSessionId?js_string}")
+                    + "&tabId="
+                    + encodeURIComponent("${tabId?js_string}")
+                    + "&clientId="
+                    + encodeURIComponent("${clientId?js_string}");
 
-                var poller = window.setInterval(function () {
-                    fetch(statusUrl, {
-                        method: "GET",
+                function renderQr(rawQrData) {
+                    qrContainer.innerHTML = "";
+                    new QRCode(qrContainer, {
+                        text: rawQrData,
+                        width: 160,
+                        height: 160,
+                        colorDark: "#000000",
+                        colorLight: "#ffffff",
+                        correctLevel: QRCode.CorrectLevel.H
+                    });
+                }
+
+                function stopPolling() {
+                    if (poller) {
+                        window.clearInterval(poller);
+                        poller = null;
+                    }
+                }
+
+                function startPolling() {
+                    stopPolling();
+                    poller = window.setInterval(function () {
+                        fetch(statusUrl, {
+                            method: "GET",
+                            headers: {"Accept": "application/json"},
+                            cache: "no-store",
+                            credentials: "same-origin"
+                        })
+                            .then(function (r) {
+                                if (r.status === 404 || r.status === 410) {
+                                    stopPolling();
+                                    status.textContent = "QR expired. Click refresh.";
+                                    if (refreshBtn) refreshBtn.hidden = false;
+                                    return null;
+                                }
+                                if (!r.ok) return null;
+                                return r.json();
+                            })
+                            .then(function (data) {
+                                if (data && data.authenticated === true) {
+                                    stopPolling();
+                                    status.textContent = "Authenticated. Signing in...";
+                                    qrForm.submit();
+                                }
+                            })
+                            .catch(function () {
+                                stopPolling();
+                                status.textContent = "Cannot check QR. Click refresh.";
+                                if (refreshBtn) refreshBtn.hidden = false;
+                            });
+                    }, 3000);
+                }
+
+                function refreshQr() {
+                    status.textContent = "Refreshing QR...";
+                    fetch(refreshUrl, {
+                        method: "POST",
                         headers: {"Accept": "application/json"},
                         cache: "no-store",
                         credentials: "same-origin"
                     })
                         .then(function (r) {
-                            if (r.status === 404 || r.status === 410) {
-                                window.clearInterval(poller);
-                                status.textContent = "QR expired. Click refresh.";
-                                if (refreshBtn) refreshBtn.hidden = false;
-                                return null;
-                            }
-                            if (!r.ok) return null;
+                            if (!r.ok) throw new Error("refresh failed");
                             return r.json();
                         })
                         .then(function (data) {
-                            if (data && data.authenticated === true) {
-                                window.clearInterval(poller);
-                                status.textContent = "Authenticated. Signing in...";
-                                qrForm.submit();
+                            if (!data || !data.secret) throw new Error("missing secret");
+                            qrData = JSON.stringify({
+                                rootSessionId: "${rootSessionId?js_string}",
+                                tabId: "${tabId?js_string}",
+                                clientId: "${clientId?js_string}",
+                                secret: data.secret
+                            });
+                            if (qrSecretInput) {
+                                qrSecretInput.value = data.secret;
                             }
+                            renderQr(qrData);
+                            status.textContent = "";
+                            if (refreshBtn) refreshBtn.hidden = true;
+                            startPolling();
                         })
                         .catch(function () {
-                            window.clearInterval(poller);
-                            status.textContent = "Cannot check QR. Click refresh.";
+                            status.textContent = "Cannot refresh QR now. Please reload page.";
                             if (refreshBtn) refreshBtn.hidden = false;
                         });
-                }, 3000);
+                }
+
+                renderQr(qrData);
+                startPolling();
 
                 if (refreshBtn) {
                     refreshBtn.addEventListener("click", function () {
-                        window.location.reload();
+                        refreshQr();
                     });
                 }
             })();
         </script>
     </#if>
 </@layout.registrationLayout>
+
+
 
 
 
