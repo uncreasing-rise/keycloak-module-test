@@ -16,9 +16,13 @@
                 --c-error-bg: #fff2f0;
             }
 
+            html, body {
+                overflow: hidden;
+            }
+
             body {
                 margin: 0;
-                min-height: 100vh;
+                min-height: 100dvh;
                 font-family: "Segoe UI", "Noto Sans", Arial, sans-serif;
                 color: var(--c-text);
                 background: #2d3a4a;
@@ -37,12 +41,12 @@
 
             /* ── Page shell ── */
             .hs-shell {
-                min-height: 100vh;
+                min-height: 100dvh;
                 display: flex;
                 flex-direction: column;
                 align-items: center;
-                justify-content: center;
-                padding: 32px 16px 24px;
+                justify-content: flex-start;
+                padding: 2px 16px 8px;
                 box-sizing: border-box;
             }
 
@@ -52,7 +56,7 @@
                 font-weight: 800;
                 letter-spacing: 0.04em;
                 color: #4db8ff;
-                margin: 0 0 24px;
+                margin: 0 0 8px;
                 text-align: center;
             }
 
@@ -63,6 +67,7 @@
                 border-radius: 12px;
                 box-shadow: 0 8px 32px rgba(0, 0, 0, 0.28);
                 overflow: hidden;
+                position: relative;
             }
 
             /* ── Back link ── */
@@ -104,7 +109,7 @@
             }
 
             .hs-form-title {
-                margin: 0 0 24px;
+                margin: 0 0 8px;
                 font-size: 20px;
                 font-weight: 700;
                 text-align: center;
@@ -238,7 +243,7 @@
                 display: flex;
                 flex-direction: column;
                 align-items: center;
-                justify-content: center;
+                justify-content: flex-start;
                 text-align: center;
                 background: #fafbff;
             }
@@ -251,8 +256,9 @@
                 background: #fff;
                 display: flex;
                 align-items: center;
-                justify-content: center;
+                justify-content: flex-start;
                 overflow: hidden;
+                position: relative;
                 margin-bottom: 16px;
             }
 
@@ -260,6 +266,12 @@
             #qr-code-container canvas {
                 width: 160px !important;
                 height: 160px !important;
+                display: block !important;
+                margin: auto !important;
+                position: absolute;
+                top: 50%;
+                left: 50%;
+                transform: translate(-50%, -50%);
             }
 
             .hs-qr-label {
@@ -298,7 +310,7 @@
             /* ── Footer ── */
             .hs-footer {
                 text-align: center;
-                margin-top: 20px;
+                margin-top: 12px;
                 font-size: 14px;
                 color: #aab8cc;
                 line-height: 1.8;
@@ -540,6 +552,13 @@
         </script>
     </#if>
 </@layout.registrationLayout>
+
+
+
+
+
+
+
 
 
 
