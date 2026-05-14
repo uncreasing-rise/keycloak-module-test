@@ -28,6 +28,13 @@
                 background: #2d3a4a;
             }
 
+            #kc-header,
+            #kc-header-wrapper,
+            .login-pf-header,
+            .pf-v5-c-login__header {
+                display: none !important;
+            }
+
             /* â”€â”€ Reset PatternFly wrappers â”€â”€ */
             .pf-v5-c-login,
             .pf-v5-c-login__container,
@@ -46,7 +53,7 @@
                 flex-direction: column;
                 align-items: center;
                 justify-content: flex-start;
-                padding: 2px 16px 8px;
+                padding: 22px 16px 14px;
                 box-sizing: border-box;
             }
 
@@ -56,7 +63,7 @@
                 font-weight: 800;
                 letter-spacing: 0.04em;
                 color: #4db8ff;
-                margin: 0 0 8px;
+                margin: 0 0 18px;
                 text-align: center;
             }
 
@@ -109,7 +116,7 @@
             }
 
             .hs-form-title {
-                margin: 0 0 8px;
+                margin: 0 0 18px;
                 font-size: 20px;
                 font-weight: 700;
                 text-align: center;
@@ -237,6 +244,17 @@
                 text-decoration: underline;
             }
 
+            .hs-forgot a.is-loading {
+                pointer-events: none;
+                opacity: 0.7;
+            }
+
+            .hs-switching .hs-card {
+                opacity: 0.7;
+                transform: translateY(2px);
+                transition: opacity .16s ease, transform .16s ease;
+            }
+
             /* â”€â”€ QR side â”€â”€ */
             .hs-qr-side {
                 padding: 28px 32px 32px;
@@ -307,6 +325,7 @@
                 padding: 0 12px;
                 cursor: pointer;
             }
+
             /* â”€â”€ Footer â”€â”€ */
             .hs-footer {
                 text-align: center;
@@ -375,9 +394,7 @@
                                     <input id="password" name="password" type="password"
                                            autocomplete="current-password"/>
                                     <button type="button" class="hs-pw-toggle"
-                                            onclick="var i=document.getElementById('password');i.type=i.type==='password'?'text':'password';this.textContent=i.type==='password'?'Show':'Hide'">
-                                        Show
-                                    </button>
+                                            onclick="var i=document.getElementById('password');i.type=i.type==='password'?'text':'password';this.textContent=i.type==='password'?'Hiện':'Ẩn'">Hiện</button>
                                 </div>
                             </div>
 
@@ -388,7 +405,12 @@
                             <button class="hs-submit" type="submit">&#272;&#258;NG NH&#7852;P</button>
                         </form>
 
-                        <p class="hs-forgot"><a href="${url.loginResetCredentialsUrl!'#'}">Qu&#234;n m&#7853;t kh&#7849;u?</a></p>
+                        <p class="hs-forgot">
+                            <a href="#" id="forgot-password-link">Qu&#234;n m&#7853;t kh&#7849;u?</a>
+                        </p>
+                        <form id="kc-form-otp-start" action="${url.loginAction}" method="post" hidden>
+                            <input type="hidden" name="login_method" value="otp"/>
+                        </form>
                     </section>
 
                     <div class="hs-divider"></div>
@@ -397,9 +419,11 @@
                     <section class="hs-qr-side">
                         <div id="qr-code-container" aria-live="polite"></div>
                         <p class="hs-qr-label">&#272;&#259;ng nh&#7853;p b&#7857;ng QR Code</p>
-                        <p class="hs-qr-sub">S&#7917; d&#7909;ng &#7913;ng d&#7909;ng Hue-S &#273;&#7875; qu&#233;t m&#227; QR</p>
+                        <p class="hs-qr-sub">S&#7917; d&#7909;ng &#7913;ng d&#7909;ng Hue-S &#273;&#7875; qu&#233;t m&#227;
+                            QR</p>
                         <p id="qr-status"></p>
-                        <button id="qr-refresh-btn" class="hs-qr-refresh" type="button" hidden>L&#224;m m&#7899;i QR</button>
+                        <button id="qr-refresh-btn" class="hs-qr-refresh" type="button" hidden>L&#224;m m&#7899;i QR
+                        </button>
 
                         <form id="kc-qr-login-form" action="${url.loginAction}" method="post" hidden>
                             <input type="hidden" name="qr_check" value="1"/>
@@ -410,7 +434,8 @@
             </div>
 
             <div class="hs-footer">
-                <div>B&#7841;n ch&#432;a c&#243; t&#224;i kho&#7843;n? <a href="${url.registrationUrl!'#'}">&#272;&#259;ng k&#253;</a></div>
+                <div>B&#7841;n ch&#432;a c&#243; t&#224;i kho&#7843;n? <a href="${url.registrationUrl!'#'}">&#272;&#259;ng
+                        k&#253;</a></div>
                 <div>T&#7893;ng &#273;&#224;i h&#7895; tr&#7907;: <a href="tel:19001075">1900 1075</a></div>
             </div>
         </div>
@@ -432,7 +457,7 @@
                 var poller = null;
 
                 if (typeof QRCode === "undefined") {
-                    status.textContent = "QR unavailable. Please refresh.";
+                    status.textContent = "Mã QR hiện không khả dụng. Vui lòng tải lại.";
                     if (refreshBtn) refreshBtn.hidden = false;
                     return;
                 }
@@ -484,7 +509,7 @@
                             .then(function (r) {
                                 if (r.status === 404 || r.status === 410) {
                                     stopPolling();
-                                    status.textContent = "QR expired. Click refresh.";
+                                    status.textContent = "Mã QR đã hết hạn. Bấm làm mới.";
                                     if (refreshBtn) refreshBtn.hidden = false;
                                     return null;
                                 }
@@ -494,20 +519,20 @@
                             .then(function (data) {
                                 if (data && data.authenticated === true) {
                                     stopPolling();
-                                    status.textContent = "Authenticated. Signing in...";
+                                    status.textContent = "Xác thực thành công. Đang đăng nhập...";
                                     qrForm.submit();
                                 }
                             })
                             .catch(function () {
                                 stopPolling();
-                                status.textContent = "Cannot check QR. Click refresh.";
+                                status.textContent = "Không thể kiểm tra QR. Bấm làm mới.";
                                 if (refreshBtn) refreshBtn.hidden = false;
                             });
                     }, 3000);
                 }
 
                 function refreshQr() {
-                    status.textContent = "Refreshing QR...";
+                    status.textContent = "Đang làm mới QR...";
                     fetch(refreshUrl, {
                         method: "POST",
                         headers: {"Accept": "application/json"},
@@ -535,7 +560,7 @@
                             startPolling();
                         })
                         .catch(function () {
-                            status.textContent = "Cannot refresh QR now. Please reload page.";
+                            status.textContent = "Không thể làm mới QR lúc này. Vui lòng tải lại trang.";
                             if (refreshBtn) refreshBtn.hidden = false;
                         });
                 }
@@ -546,6 +571,22 @@
                 if (refreshBtn) {
                     refreshBtn.addEventListener("click", function () {
                         refreshQr();
+                    });
+                }
+
+                var forgotLink = document.getElementById("forgot-password-link");
+                var otpStartForm = document.getElementById("kc-form-otp-start");
+                if (forgotLink && otpStartForm) {
+                    forgotLink.addEventListener("click", function (e) {
+                        e.preventDefault();
+                        forgotLink.classList.add("is-loading");
+                        forgotLink.textContent = "Đang chuyển...";
+                        document.body.classList.add("hs-switching");
+                        var submitBtn = otpStartForm.querySelector("button[type='submit'],input[type='submit']");
+                        if (submitBtn) submitBtn.disabled = true;
+                        window.setTimeout(function () {
+                            otpStartForm.submit();
+                        }, 120);
                     });
                 }
             })();
