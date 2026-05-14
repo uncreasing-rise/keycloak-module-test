@@ -33,6 +33,7 @@ public class QrLoginAuthenticator implements Authenticator {
     public static final String AUTH_NOTE_QR_CREATED_AT = "QR_LOGIN_CREATED_AT";
 
     private static final String FORM_MODE = "form";
+    private static final String OTP_FALLTHROUGH_MODE = "otp";
     private static final String QR_CHECK = "1";
 
     public static final long QR_MAX_AGE_SECONDS = 120;
@@ -53,8 +54,14 @@ public class QrLoginAuthenticator implements Authenticator {
         AuthenticationSessionModel authSession = context.getAuthenticationSession();
         MultivaluedMap<String, String> formData = context.getHttpRequest().getDecodedFormParameters();
 
-        if (FORM_MODE.equals(formData.getFirst("login_method"))) {
+        String loginMethod = formData.getFirst("login_method");
+        if (FORM_MODE.equals(loginMethod)) {
             handlePasswordLogin(context, authSession, formData);
+            return;
+        }
+        if (OTP_FALLTHROUGH_MODE.equals(loginMethod)) {
+            clearQRNotes(authSession);
+            context.attempted();
             return;
         }
 
