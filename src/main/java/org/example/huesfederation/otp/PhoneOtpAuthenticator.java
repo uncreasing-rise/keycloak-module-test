@@ -43,7 +43,7 @@ public class PhoneOtpAuthenticator implements Authenticator {
     private static final int OTP_DIGITS = 6;
     private static final int OTP_BOUND = 1_000_000;
 
-    private static final Pattern PHONE_PATTERN = Pattern.compile("^0\\d{9}$");
+    private static final Pattern PHONE_PATTERN = Pattern.compile("^0\\d{9,10}$");
     private static final Pattern OTP_PATTERN = Pattern.compile("^\\d{6}$");
 
     private static final SecureRandom RANDOM = new SecureRandom();
