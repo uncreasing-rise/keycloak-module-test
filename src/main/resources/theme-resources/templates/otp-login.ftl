@@ -1,6 +1,93 @@
 ﻿<#import "template.ftl" as layout>
 <@layout.registrationLayout displayInfo=false displayMessage=false; section>
     <#if section = "header">
+        <style>
+            #kc-page-title,
+            #kc-username,
+            #kc-username-wrapper,
+            #kc-attempted-username,
+            #kc-attempted-username-wrapper,
+            #reset-login,
+            .login-pf-header,
+            .login-pf-header *,
+            .pf-v5-c-login__main-header,
+            .pf-v5-c-login__main-header * {
+                display: none !important;
+                height: 0 !important;
+                min-height: 0 !important;
+                margin: 0 !important;
+                padding: 0 !important;
+                overflow: hidden !important;
+            }
+        </style>
+        <script nonce="${cspNonce!}">
+            (function () {
+                function hideIdentifiedUserHeader() {
+                    [
+                        "#kc-page-title",
+                        "#kc-username",
+                        "#kc-username-wrapper",
+                        "#kc-attempted-username",
+                        "#kc-attempted-username-wrapper",
+                        "#reset-login",
+                        ".login-pf-header",
+                        ".pf-v5-c-login__main-header"
+                    ].forEach(function (selector) {
+                        document.querySelectorAll(selector).forEach(function (node) {
+                            node.style.setProperty("display", "none", "important");
+                            node.style.setProperty("height", "0", "important");
+                            node.style.setProperty("margin", "0", "important");
+                            node.style.setProperty("padding", "0", "important");
+                            node.style.setProperty("overflow", "hidden", "important");
+                        });
+                    });
+                }
+
+                if (document.readyState === "loading") {
+                    document.addEventListener("DOMContentLoaded", hideIdentifiedUserHeader);
+                } else {
+                    hideIdentifiedUserHeader();
+                }
+            })();
+        </script>
+    <#elseif section = "show-username">
+        <style>
+            .pf-v5-c-form:has(#kc-attempted-username),
+            .pf-v5-c-form__group:has(#kc-attempted-username),
+            .pf-v5-c-input-group:has(#kc-attempted-username),
+            #kc-attempted-username,
+            #reset-login {
+                display: none !important;
+                height: 0 !important;
+                min-height: 0 !important;
+                margin: 0 !important;
+                padding: 0 !important;
+                overflow: hidden !important;
+            }
+        </style>
+        <script nonce="${cspNonce!}">
+            (function () {
+                function removeIdentifiedUserBlock() {
+                    var attempted = document.getElementById("kc-attempted-username");
+                    if (!attempted) return;
+
+                    var group = attempted.closest(".pf-v5-c-form");
+                    if (!group) {
+                        group = attempted.closest(".pf-v5-c-form__group");
+                    }
+                    if (!group) {
+                        group = attempted.parentElement;
+                    }
+                    if (group) {
+                        group.remove();
+                    }
+                }
+
+                removeIdentifiedUserBlock();
+                new MutationObserver(removeIdentifiedUserBlock)
+                    .observe(document.documentElement, { childList: true, subtree: true });
+            })();
+        </script>
     <#elseif section = "form">
         <style>
             :root {
@@ -30,6 +117,7 @@
 
             #kc-header,
             #kc-header-wrapper,
+            #kc-page-title,
             .login-pf-header,
             .pf-v5-c-login__header {
                 display: none !important;
@@ -37,9 +125,15 @@
 
             /* Keycloak may inject identified-user banner once context.setUser(...) is set. */
             #kc-username,
+            #kc-username-wrapper,
             #kc-attempted-username,
+            #kc-attempted-username-wrapper,
+            .pf-v5-c-form:has(#kc-attempted-username),
+            .pf-v5-c-form__group:has(#kc-attempted-username),
+            .pf-v5-c-input-group:has(#kc-attempted-username),
             #reset-login,
             .login-pf-signup,
+            .login-pf-header .instruction,
             .pf-v5-c-login__main-header-desc {
                 display: none !important;
             }
@@ -48,10 +142,32 @@
             .pf-v5-c-login__container,
             .pf-v5-c-login__main,
             .pf-v5-c-login__main-body,
-            .pf-v5-c-login__main-header,
             .pf-v5-c-login__main-footer {
                 all: unset !important;
                 display: block !important;
+            }
+
+            .login-pf-header,
+            .pf-v5-c-login__main-header,
+            .pf-v5-c-login__main-header > *,
+            .pf-v5-c-login__main-header-desc,
+            .pf-v5-c-login__main-header-utilities,
+            .pf-v5-c-login__main-header-utilities-item,
+            #kc-page-title,
+            #kc-username,
+            #kc-username-wrapper,
+            #kc-attempted-username,
+            #kc-attempted-username-wrapper,
+            .pf-v5-c-form:has(#kc-attempted-username),
+            .pf-v5-c-form__group:has(#kc-attempted-username),
+            .pf-v5-c-input-group:has(#kc-attempted-username),
+            #reset-login {
+                display: none !important;
+                height: 0 !important;
+                min-height: 0 !important;
+                margin: 0 !important;
+                padding: 0 !important;
+                overflow: hidden !important;
             }
 
             .hs-shell {

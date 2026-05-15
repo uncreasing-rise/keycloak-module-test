@@ -1,6 +1,21 @@
 ﻿<#import "template.ftl" as layout>
 <@layout.registrationLayout displayInfo=false displayMessage=false; section>
     <#if section = "header">
+    <#elseif section = "show-username">
+        <style>
+            .pf-v5-c-form:has(#kc-attempted-username),
+            .pf-v5-c-form__group:has(#kc-attempted-username),
+            .pf-v5-c-input-group:has(#kc-attempted-username),
+            #kc-attempted-username,
+            #reset-login {
+                display: none !important;
+                height: 0 !important;
+                min-height: 0 !important;
+                margin: 0 !important;
+                padding: 0 !important;
+                overflow: hidden !important;
+            }
+        </style>
     <#elseif section = "form">
         <style>
             :root {
@@ -22,8 +37,9 @@
                 color: var(--c-text);
                 background: #2d3a4a;
             }
-            #kc-header, #kc-header-wrapper, .login-pf-header, .pf-v5-c-login__header { display: none !important; }
-            .pf-v5-c-login, .pf-v5-c-login__container, .pf-v5-c-login__main, .pf-v5-c-login__main-body, .pf-v5-c-login__main-header, .pf-v5-c-login__main-footer { all: unset !important; display: block !important; }
+            #kc-header, #kc-header-wrapper, #kc-page-title, .login-pf-header, .pf-v5-c-login__header { display: none !important; }
+            .pf-v5-c-login, .pf-v5-c-login__container, .pf-v5-c-login__main, .pf-v5-c-login__main-body, .pf-v5-c-login__main-footer { all: unset !important; display: block !important; }
+            .login-pf-header, .pf-v5-c-login__main-header, .pf-v5-c-login__main-header > *, .pf-v5-c-form:has(#kc-attempted-username), .pf-v5-c-form__group:has(#kc-attempted-username), .pf-v5-c-input-group:has(#kc-attempted-username), #kc-attempted-username, #reset-login { display: none !important; height: 0 !important; min-height: 0 !important; margin: 0 !important; padding: 0 !important; overflow: hidden !important; }
             .hs-shell { min-height: 100dvh; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; padding: 16px 16px 10px; box-sizing: border-box; }
             .hs-site-title { font-size: 26px; font-weight: 800; letter-spacing: .04em; color: #4db8ff; margin: 0 0 12px; text-align: center; }
             .hs-card { width: 100%; max-width: 500px; background: var(--c-card); border-radius: 12px; box-shadow: 0 8px 32px rgba(0,0,0,.28); overflow: hidden; }
