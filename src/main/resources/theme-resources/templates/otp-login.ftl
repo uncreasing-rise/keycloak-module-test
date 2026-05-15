@@ -35,6 +35,15 @@
                 display: none !important;
             }
 
+            /* Keycloak may inject identified-user banner once context.setUser(...) is set. */
+            #kc-username,
+            #kc-attempted-username,
+            #reset-login,
+            .login-pf-signup,
+            .pf-v5-c-login__main-header-desc {
+                display: none !important;
+            }
+
             .pf-v5-c-login,
             .pf-v5-c-login__container,
             .pf-v5-c-login__main,
