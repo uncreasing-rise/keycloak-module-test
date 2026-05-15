@@ -28,7 +28,6 @@ public class PhoneOtpAuthenticator implements Authenticator {
     private static final String TPL_PHONE_LOGIN = "phone-login.ftl";
     private static final String TPL_OTP_LOGIN = "otp-login.ftl";
 
-    private static final String NOTE_PHONE = "PHONE_OTP_PHONE";
     private static final String NOTE_CODE_HASH = "PHONE_OTP_CODE_HASH";
     private static final String NOTE_CREATED_AT = "PHONE_OTP_CREATED_AT";
     private static final String NOTE_ATTEMPTS = "PHONE_OTP_ATTEMPTS";
@@ -81,10 +80,13 @@ public class PhoneOtpAuthenticator implements Authenticator {
 
     @Override
     public void authenticate(AuthenticationFlowContext context) {
-        String phone = context.getAuthenticationSession().getAuthNote(NOTE_PHONE);
-        if (phone == null) {
+        AuthenticationSessionModel session = context.getAuthenticationSession();
+        OtpSessionState state = OtpSessionState.from(session);
+        String phone = resolvePhoneFromSessionUser(context, session);
+        if (state == null || OtpUtils.isBlank(phone)) {
             showPhoneForm(context);
         } else {
+            bindUserFromSession(context, session);
             showOtpForm(context, null, phone, false);
         }
     }
@@ -109,11 +111,11 @@ public class PhoneOtpAuthenticator implements Authenticator {
             return;
         }
 
-        String phone = session.getAuthNote(NOTE_PHONE);
-        if (phone == null) {
+        OtpSessionState state = OtpSessionState.from(session);
+        if (state == null) {
             handlePhoneSubmission(context, form, session);
         } else {
-            handleOtpSubmission(context, form, session, phone);
+            handleOtpSubmission(context, form, session);
         }
     }
 
@@ -134,10 +136,11 @@ public class PhoneOtpAuthenticator implements Authenticator {
             return;
         }
 
-        String existingPhone = session.getAuthNote(NOTE_PHONE);
+        String existingPhone = resolvePhoneFromSessionUser(context, session);
         if (!OtpUtils.isBlank(existingPhone)
                 && existingPhone.equals(phone)
                 && isOtpStillValid(session)) {
+            bindUserFromSession(context, session);
             showOtpForm(context, Err.OTP_STILL_VALID, existingPhone, true);
             return;
         }
@@ -149,7 +152,9 @@ public class PhoneOtpAuthenticator implements Authenticator {
             return;
         }
 
-        sendOtpAndStoreState(context, session, phone, userOpt.get(), 0, 0);
+        UserModel user = userOpt.get();
+        context.setUser(user);
+        sendOtpAndStoreState(context, session, phone, user, 0, 0);
     }
 
     private void sendOtpAndStoreState(
@@ -164,7 +169,6 @@ public class PhoneOtpAuthenticator implements Authenticator {
         String otpHash = OtpUtils.hashOtp(otp);
         long createdAt = Instant.now().getEpochSecond();
 
-        session.setAuthNote(NOTE_PHONE, phone);
         session.setAuthNote(NOTE_CODE_HASH, otpHash);
         session.setAuthNote(NOTE_CREATED_AT, Long.toString(createdAt));
         session.setAuthNote(NOTE_ATTEMPTS, "0");
@@ -186,7 +190,7 @@ public class PhoneOtpAuthenticator implements Authenticator {
     }
 
     private void handleResend(AuthenticationFlowContext context, AuthenticationSessionModel session) {
-        String phone = session.getAuthNote(NOTE_PHONE);
+        String phone = resolvePhoneFromSessionUser(context, session);
         if (OtpUtils.isBlank(phone)) {
             failPhoneForm(context, Err.LOGIN_REQUIRED);
             return;
@@ -220,20 +224,27 @@ public class PhoneOtpAuthenticator implements Authenticator {
             return;
         }
 
+        context.setUser(user);
         sendOtpAndStoreState(context, session, phone, user, resendCount + 1, totalAttempts);
     }
 
     private void handleOtpSubmission(
             AuthenticationFlowContext context,
             MultivaluedMap<String, String> form,
-            AuthenticationSessionModel session,
-            String phone) {
+            AuthenticationSessionModel session) {
 
         OtpSessionState state = OtpSessionState.from(session);
         if (state == null) {
             LOG.warnf("OTP session state missing or corrupt. realm=%s", context.getRealm().getName());
             clearAuthNotes(session);
             failPhoneForm(context, Err.INTERNAL_ERROR);
+            return;
+        }
+
+        String phone = resolvePhoneFromSessionUser(context, session);
+        if (OtpUtils.isBlank(phone)) {
+            clearAuthNotes(session);
+            failPhoneForm(context, Err.LOGIN_REQUIRED);
             return;
         }
 
@@ -399,8 +410,34 @@ public class PhoneOtpAuthenticator implements Authenticator {
         }
     }
 
+    private void bindUserFromSession(
+            AuthenticationFlowContext context,
+            AuthenticationSessionModel session) {
+        String userId = session.getAuthNote(NOTE_USER_ID);
+        if (OtpUtils.isBlank(userId)) {
+            return;
+        }
+        UserModel user = context.getSession().users().getUserById(context.getRealm(), userId);
+        if (user != null && user.isEnabled()) {
+            context.setUser(user);
+        }
+    }
+
+    private String resolvePhoneFromSessionUser(
+            AuthenticationFlowContext context,
+            AuthenticationSessionModel session) {
+        String userId = session.getAuthNote(NOTE_USER_ID);
+        if (OtpUtils.isBlank(userId)) {
+            return null;
+        }
+        UserModel user = context.getSession().users().getUserById(context.getRealm(), userId);
+        if (user == null || !user.isEnabled()) {
+            return null;
+        }
+        return normalizePhone(user.getFirstAttribute("phone"));
+    }
+
     private void clearAuthNotes(AuthenticationSessionModel session) {
-        session.removeAuthNote(NOTE_PHONE);
         session.removeAuthNote(NOTE_CODE_HASH);
         session.removeAuthNote(NOTE_CREATED_AT);
         session.removeAuthNote(NOTE_ATTEMPTS);
