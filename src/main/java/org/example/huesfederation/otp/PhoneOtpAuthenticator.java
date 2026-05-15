@@ -97,6 +97,7 @@ public class PhoneOtpAuthenticator implements Authenticator {
         AuthenticationSessionModel session = context.getAuthenticationSession();
 
         if (isTrue(form, Field.BACK)) {
+            clearAuthNotes(session);
             showPhoneForm(context);
             return;
         }
