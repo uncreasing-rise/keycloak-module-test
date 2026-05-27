@@ -1,0 +1,3 @@
+org.example.huesfederation.storage.HuesUserStorageProviderFactory
+org.example.entityfederation.CustomUserStorageFactory
+org.example.federation.CustomUserStorageFactory

@@ -28,6 +28,9 @@ services:
     command: >
       start-dev
       --import-realm
+      --spi-theme-static-max-age=-1
+      --spi-theme-cache-themes=false
+      --spi-theme-cache-templates=false
     environment:
       KEYCLOAK_ADMIN: admin
       KEYCLOAK_ADMIN_PASSWORD: admin
@@ -47,6 +50,7 @@ services:
       - "8081:8080"
     volumes:
       - ./target/entityFederation.jar:/opt/keycloak/providers/entityFederation.jar
+      - ../hues-theme-demo/dist_keycloak/keycloak-theme-for-kc-all-other-versions.jar:/opt/keycloak/providers/hues-theme.jar
       - ./realm-export.json:/opt/keycloak/data/import/realm-export.json
     depends_on:
       postgres:

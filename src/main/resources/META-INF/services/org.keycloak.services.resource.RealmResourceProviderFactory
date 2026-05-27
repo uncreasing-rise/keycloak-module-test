@@ -1,1 +1,2 @@
 org.example.huesfederation.qr.QrLoginResourceProviderFactory
+org.example.huesfederation.rest.HuesResourceProviderFactory

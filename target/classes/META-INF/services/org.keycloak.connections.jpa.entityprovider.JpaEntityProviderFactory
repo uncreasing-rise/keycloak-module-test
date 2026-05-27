@@ -1,0 +1,2 @@
+org.example.huesfederation.jpa.HuesJpaEntityProviderFactory
+org.example.entityfederation.CustomJpaEntityProviderFactory

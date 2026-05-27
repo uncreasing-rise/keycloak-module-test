@@ -1,0 +1,425 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="
+        http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-3.5.xsd">
+
+    <!-- ========================================================= -->
+    <!-- V1 -->
+    <!-- ========================================================= -->
+    <changeSet id="v1-init-entity-federation" author="admin">
+
+        <createTable tableName="custom_wide_user">
+
+            <column name="id" type="VARCHAR(36)">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+
+            <column name="username" type="VARCHAR(255)">
+                <constraints nullable="false" unique="true"/>
+            </column>
+
+            <column name="email" type="VARCHAR(255)"/>
+
+            <column name="password" type="VARCHAR(255)"/>
+
+            <column name="department" type="VARCHAR(100)"/>
+
+            <column name="attributes" type="JSONB"/>
+
+        </createTable>
+
+        <createIndex
+                tableName="custom_wide_user"
+                indexName="idx_custom_user_username">
+
+            <column name="username"/>
+
+        </createIndex>
+
+    </changeSet>
+
+
+    <!-- ========================================================= -->
+    <!-- V2 -->
+    <!-- ========================================================= -->
+    <changeSet id="v2-drop-json-attributes" author="admin">
+
+        <preConditions onFail="MARK_RAN">
+            <columnExists
+                    tableName="custom_wide_user"
+                    columnName="attributes"/>
+        </preConditions>
+
+        <dropColumn
+                tableName="custom_wide_user"
+                columnName="attributes"/>
+
+    </changeSet>
+
+
+    <!-- ========================================================= -->
+    <!-- V3 -->
+    <!-- KEEP ORIGINAL (do not modify after applied) -->
+    <!-- ========================================================= -->
+    <changeSet id="v3-create-hues-user" author="admin">
+
+        <preConditions onFail="MARK_RAN">
+            <not>
+                <tableExists tableName="hues_user"/>
+            </not>
+        </preConditions>
+
+        <createTable tableName="hues_user">
+
+            <column name="username" type="VARCHAR(50)">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+
+            <column name="email" type="VARCHAR(100)">
+                <constraints nullable="false" unique="true"/>
+            </column>
+
+            <column name="email_verified"
+                    type="BOOLEAN"
+                    defaultValueBoolean="true"/>
+
+            <column name="name" type="VARCHAR(100)"/>
+
+            <column name="birthdate" type="DATE"/>
+
+            <column name="gender" type="INT"/>
+
+            <column name="avatar_url" type="VARCHAR(512)"/>
+
+            <column name="phone" type="VARCHAR(20)"/>
+
+            <column name="phone_verified" type="BOOLEAN"/>
+
+            <column name="religion_id" type="INT"/>
+
+            <!-- Keep original to preserve checksum -->
+            <column name="enable"
+                    type="BOOLEAN"
+                    defaultValueBoolean="true"/>
+
+            <column name="created_at"
+                    type="TIMESTAMP"
+                    defaultValueComputed="CURRENT_TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+
+            <column name="updated_at"
+                    type="TIMESTAMP"
+                    defaultValueComputed="CURRENT_TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+
+        </createTable>
+
+        <createIndex tableName="hues_user"
+                     indexName="idx_hues_user_email">
+            <column name="email"/>
+        </createIndex>
+
+        <sql dbms="postgresql" splitStatements="false">
+            ALTER TABLE hues_user
+            ADD CONSTRAINT chk_hues_user_gender
+            CHECK (gender IN (1,2) OR gender IS NULL);
+        </sql>
+
+    </changeSet>
+
+
+    <!-- ========================================================= -->
+    <!-- V4 -->
+    <!-- ========================================================= -->
+    <changeSet id="v4-create-hues-user-address" author="admin">
+
+        <preConditions onFail="MARK_RAN">
+            <not>
+                <tableExists tableName="hues_user_address"/>
+            </not>
+        </preConditions>
+
+        <createTable tableName="hues_user_address">
+
+            <column name="id"
+                    type="BIGINT"
+                    autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+
+            <column name="username" type="VARCHAR(50)">
+                <constraints nullable="false"/>
+            </column>
+
+            <column name="address_type" type="INT">
+                <constraints nullable="false"/>
+            </column>
+
+            <column name="province_id" type="INT"/>
+
+            <column name="ward_id" type="INT"/>
+
+            <column name="address_line" type="VARCHAR(512)"/>
+
+        </createTable>
+
+        <addForeignKeyConstraint
+                baseTableName="hues_user_address"
+                baseColumnNames="username"
+                constraintName="fk_hues_user_address_username"
+                referencedTableName="hues_user"
+                referencedColumnNames="username"
+                onDelete="CASCADE"/>
+
+        <sql dbms="postgresql" splitStatements="false">
+            ALTER TABLE hues_user_address
+            ADD CONSTRAINT chk_hues_user_address_type
+            CHECK (address_type IN (1,2,3));
+        </sql>
+
+        <createIndex
+                tableName="hues_user_address"
+                indexName="idx_hues_user_address_username">
+
+            <column name="username"/>
+
+        </createIndex>
+
+    </changeSet>
+
+
+    <!-- ========================================================= -->
+    <!-- V5 -->
+    <!-- Maximum 3 addresses -->
+    <!-- ========================================================= -->
+    <changeSet id="v5-enforce-hues-user-address-max-3"
+               author="admin">
+
+        <preConditions onFail="MARK_RAN">
+            <tableExists tableName="hues_user_address"/>
+        </preConditions>
+
+        <sql dbms="postgresql" splitStatements="false">
+            <![CDATA[
+            CREATE OR REPLACE FUNCTION check_hues_user_address_max_3()
+            RETURNS trigger
+            AS $func$
+
+            BEGIN
+
+                IF (
+                    SELECT COUNT(*)
+                    FROM hues_user_address
+                    WHERE username = NEW.username
+                      AND (
+                            TG_OP = 'INSERT'
+                            OR id <> NEW.id
+                      )
+                ) >= 3 THEN
+
+                    RAISE EXCEPTION
+                    'A user can have at most 3 addresses';
+
+                END IF;
+
+                RETURN NEW;
+
+            END;
+
+            $func$
+            LANGUAGE plpgsql;
+            ]]>
+        </sql>
+
+        <sql dbms="postgresql" splitStatements="false">
+            <![CDATA[
+            DROP TRIGGER IF EXISTS
+                enforce_hues_user_address_max_3
+            ON hues_user_address;
+
+            CREATE TRIGGER
+                enforce_hues_user_address_max_3
+
+            BEFORE INSERT OR UPDATE
+            ON hues_user_address
+
+            FOR EACH ROW
+
+            EXECUTE FUNCTION
+                check_hues_user_address_max_3();
+            ]]>
+        </sql>
+
+    </changeSet>
+
+
+    <!-- ========================================================= -->
+    <!-- V6 -->
+    <!-- Fix schema without changing old checksum -->
+    <!-- ========================================================= -->
+    <changeSet id="v6-rename-enable-to-enabled"
+               author="admin">
+
+        <preConditions onFail="MARK_RAN">
+            <columnExists
+                    tableName="hues_user"
+                    columnName="enable"/>
+        </preConditions>
+
+        <renameColumn
+                tableName="hues_user"
+                oldColumnName="enable"
+                newColumnName="enabled"
+                columnDataType="BOOLEAN"/>
+
+    </changeSet>
+
+
+    <!-- ========================================================= -->
+    <!-- V7 -->
+    <!-- Align custom_wide_user with CustomUserEntity -->
+    <!-- ========================================================= -->
+    <changeSet id="v7-custom-wide-user-add-first-name"
+               author="admin">
+        <preConditions onFail="MARK_RAN">
+            <tableExists tableName="custom_wide_user"/>
+            <not>
+                <columnExists tableName="custom_wide_user" columnName="first_name"/>
+            </not>
+        </preConditions>
+        <addColumn tableName="custom_wide_user">
+            <column name="first_name" type="VARCHAR(255)"/>
+        </addColumn>
+    </changeSet>
+
+    <changeSet id="v8-custom-wide-user-add-last-name"
+               author="admin">
+        <preConditions onFail="MARK_RAN">
+            <tableExists tableName="custom_wide_user"/>
+            <not>
+                <columnExists tableName="custom_wide_user" columnName="last_name"/>
+            </not>
+        </preConditions>
+        <addColumn tableName="custom_wide_user">
+            <column name="last_name" type="VARCHAR(255)"/>
+        </addColumn>
+    </changeSet>
+
+    <!-- ========================================================= -->
+    <!-- V9 -->
+    <!-- Add account metadata used by CustomUserAdapter -->
+    <!-- ========================================================= -->
+    <changeSet id="v9-custom-wide-user-add-enabled"
+               author="admin">
+        <preConditions onFail="MARK_RAN">
+            <tableExists tableName="custom_wide_user"/>
+            <not>
+                <columnExists tableName="custom_wide_user" columnName="enabled"/>
+            </not>
+        </preConditions>
+        <addColumn tableName="custom_wide_user">
+            <column name="enabled" type="BOOLEAN" defaultValueBoolean="true"/>
+        </addColumn>
+    </changeSet>
+
+    <changeSet id="v10-custom-wide-user-add-email-verified"
+               author="admin">
+        <preConditions onFail="MARK_RAN">
+            <tableExists tableName="custom_wide_user"/>
+            <not>
+                <columnExists tableName="custom_wide_user" columnName="email_verified"/>
+            </not>
+        </preConditions>
+        <addColumn tableName="custom_wide_user">
+            <column name="email_verified" type="BOOLEAN" defaultValueBoolean="false"/>
+        </addColumn>
+    </changeSet>
+
+    <changeSet id="v11-custom-wide-user-add-created-at"
+               author="admin">
+        <preConditions onFail="MARK_RAN">
+            <tableExists tableName="custom_wide_user"/>
+            <not>
+                <columnExists tableName="custom_wide_user" columnName="created_at"/>
+            </not>
+        </preConditions>
+        <addColumn tableName="custom_wide_user">
+            <column name="created_at" type="TIMESTAMP" defaultValueComputed="CURRENT_TIMESTAMP"/>
+        </addColumn>
+    </changeSet>
+
+    <!-- ========================================================= -->
+    <!-- V12 -->
+    <!-- Add Hues browser-login password hash -->
+    <!-- ========================================================= -->
+    <changeSet id="v12-hues-user-add-password"
+               author="admin">
+        <preConditions onFail="MARK_RAN">
+            <tableExists tableName="hues_user"/>
+            <not>
+                <columnExists tableName="hues_user" columnName="password"/>
+            </not>
+        </preConditions>
+        <addColumn tableName="hues_user">
+            <column name="password"
+                    type="VARCHAR(255)"
+                    defaultValue="pbkdf2_sha256$120000$aHVlcy1kZW1vLXNhbHQtdjE=$btuOmvEnreh/OQGfQCaSEkWe6E3yyoL7m7HcRRT/5pw="/>
+        </addColumn>
+    </changeSet>
+
+    <changeSet id="v13-hues-user-add-citizen-id"
+               author="admin">
+        <preConditions onFail="MARK_RAN">
+            <tableExists tableName="hues_user"/>
+            <not>
+                <columnExists tableName="hues_user" columnName="citizen_id"/>
+            </not>
+        </preConditions>
+        <addColumn tableName="hues_user">
+            <column name="citizen_id" type="VARCHAR(20)"/>
+        </addColumn>
+        <addUniqueConstraint tableName="hues_user"
+                             columnNames="citizen_id"
+                             constraintName="uk_hues_user_citizen_id"/>
+    </changeSet>
+
+    <changeSet id="v14-hues-user-backfill-demo-password"
+               author="admin">
+        <preConditions onFail="MARK_RAN">
+            <tableExists tableName="hues_user"/>
+            <columnExists tableName="hues_user" columnName="password"/>
+        </preConditions>
+        <sql>
+            UPDATE hues_user
+            SET password = 'pbkdf2_sha256$120000$aHVlcy1kZW1vLXNhbHQtdjE=$btuOmvEnreh/OQGfQCaSEkWe6E3yyoL7m7HcRRT/5pw='
+            WHERE password IS NULL OR password = ''
+        </sql>
+    </changeSet>
+
+    <changeSet id="v15-hues-user-seed-login-demo-users"
+               author="admin">
+        <preConditions onFail="MARK_RAN">
+            <tableExists tableName="hues_user"/>
+            <columnExists tableName="hues_user" columnName="password"/>
+            <columnExists tableName="hues_user" columnName="citizen_id"/>
+            <columnExists tableName="hues_user" columnName="phone"/>
+        </preConditions>
+        <sql dbms="postgresql">
+            INSERT INTO hues_user
+                (username, email, email_verified, name, birthdate, gender, avatar_url, phone, phone_verified, password, religion_id, citizen_id, enabled, created_at, updated_at)
+            VALUES
+                ('an_nguyen',  'an.nguyen@gmail.com',  true, 'Nguyen Van An',   DATE '1990-03-15', 1, 'https://avatar.example.com/an_nguyen.jpg',  '0901111111', true,  'pbkdf2_sha256$120000$aHVlcy1kZW1vLXNhbHQtdjE=$btuOmvEnreh/OQGfQCaSEkWe6E3yyoL7m7HcRRT/5pw=', 1, '001090000001', true, NOW(), NOW()),
+                ('binh_tran',  'binh.tran@gmail.com',  true, 'Tran Thi Binh',   DATE '1995-07-22', 2, 'https://avatar.example.com/binh_tran.jpg',  '0902222222', true,  'pbkdf2_sha256$120000$aHVlcy1kZW1vLXNhbHQtdjE=$btuOmvEnreh/OQGfQCaSEkWe6E3yyoL7m7HcRRT/5pw=', 2, '001095000002', true, NOW(), NOW()),
+                ('cuong_le',   'cuong.le@gmail.com',   true, 'Le Van Cuong',    DATE '1988-11-30', 1, 'https://avatar.example.com/cuong_le.jpg',   '0903333333', true,  'pbkdf2_sha256$120000$aHVlcy1kZW1vLXNhbHQtdjE=$btuOmvEnreh/OQGfQCaSEkWe6E3yyoL7m7HcRRT/5pw=', 1, '001088000003', true, NOW(), NOW()),
+                ('dung_pham',  'dung.pham@gmail.com',  true, 'Pham Thi Dung',   DATE '1998-05-10', 2, 'https://avatar.example.com/dung_pham.jpg',  '0904444444', false, 'pbkdf2_sha256$120000$aHVlcy1kZW1vLXNhbHQtdjE=$btuOmvEnreh/OQGfQCaSEkWe6E3yyoL7m7HcRRT/5pw=', 3, '001098000004', true, NOW(), NOW()),
+                ('em_hoang',   'em.hoang@gmail.com',   true, 'Hoang Van Em',    DATE '1993-09-18', 1, 'https://avatar.example.com/em_hoang.jpg',   '0905555555', true,  'pbkdf2_sha256$120000$aHVlcy1kZW1vLXNhbHQtdjE=$btuOmvEnreh/OQGfQCaSEkWe6E3yyoL7m7HcRRT/5pw=', 2, '001093000005', true, NOW(), NOW())
+            ON CONFLICT (username) DO NOTHING;
+        </sql>
+    </changeSet>
+
+</databaseChangeLog>

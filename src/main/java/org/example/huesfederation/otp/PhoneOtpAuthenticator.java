@@ -146,9 +146,14 @@ public class PhoneOtpAuthenticator implements Authenticator {
             return;
         }
 
-        Optional<UserModel> userOpt = findActiveUserByPhone(context, phone);
-        if (userOpt.isEmpty()) {
+        PhoneLookupResult lookup = findActiveUserByPhone(context, phone);
+        if (lookup.lookupFailed()) {
+            failPhoneForm(context, Err.INTERNAL_ERROR);
+            return;
+        }
 
+        Optional<UserModel> userOpt = lookup.user();
+        if (userOpt.isEmpty()) {
             failPhoneForm(context, Err.PHONE_NOT_FOUND);
             return;
         }
@@ -363,7 +368,7 @@ public class PhoneOtpAuthenticator implements Authenticator {
         failPhoneForm(context, Err.OTP_MAX_ATTEMPTS);
     }
 
-    private Optional<UserModel> findActiveUserByPhone(AuthenticationFlowContext context, String phone) {
+    private PhoneLookupResult findActiveUserByPhone(AuthenticationFlowContext context, String phone) {
         EntityManager em = context.getSession()
                 .getProvider(JpaConnectionProvider.class)
                 .getEntityManager();
@@ -380,23 +385,25 @@ public class PhoneOtpAuthenticator implements Authenticator {
                     LOG.errorf("Duplicate phone detected in DB, phone=%s realm=%s — refusing login",
                             OtpUtils.maskPhone(phone), context.getRealm().getName());
                 }
-                return Optional.empty();
+                return new PhoneLookupResult(Optional.empty(), false);
             }
 
             String username = results.getFirst();
-            if (OtpUtils.isBlank(username)) return Optional.empty();
+            if (OtpUtils.isBlank(username)) return new PhoneLookupResult(Optional.empty(), false);
 
             UserModel user = context.getSession().users()
                     .getUserByUsername(context.getRealm(), username);
 
-            return (user != null && user.isEnabled()) ? Optional.of(user) : Optional.empty();
+            return (user != null && user.isEnabled())
+                    ? new PhoneLookupResult(Optional.of(user), false)
+                    : new PhoneLookupResult(Optional.empty(), false);
 
         } catch (NoResultException e) {
-            return Optional.empty();
+            return new PhoneLookupResult(Optional.empty(), false);
         } catch (Exception e) {
             LOG.errorf(e, "DB lookup failed for phone=%s realm=%s",
                     OtpUtils.maskPhone(phone), context.getRealm().getName());
-            throw new RuntimeException("DB lookup failed during phone OTP authentication", e);
+            return new PhoneLookupResult(Optional.empty(), true);
         }
     }
 
@@ -512,5 +519,8 @@ public class PhoneOtpAuthenticator implements Authenticator {
         boolean isExpired() {
             return (Instant.now().getEpochSecond() - createdAt) >= OTP_TTL_SECONDS;
         }
+    }
+
+    private record PhoneLookupResult(Optional<UserModel> user, boolean lookupFailed) {
     }
 }
